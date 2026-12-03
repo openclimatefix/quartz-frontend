@@ -9,7 +9,12 @@ import LegendItem from "../charts/LegendItem";
 import { GENERATION_CHART_KEYS } from "../charts/pv-remix-chart";
 import { N_HOUR_FORECAST_OPTIONS, P_LEVEL_OPTIONS } from "../../constant";
 import { CookieStorageKeys, setArraySettingInCookieStorage } from "../helpers/cookieStorage";
-import { useFocusedCountry, useGenerationSources, useNationalForecast } from "../../hooks/data";
+import {
+  useFocusedCountry,
+  useGenerationSources,
+  useNationalChartSeries,
+  useNationalForecast
+} from "../../hooks/data";
 import { getAvailablePLevels } from "../helpers/chartUtils";
 import { forecastSeriesModel, getCountryConfig } from "../../config/countries";
 import { STAGE_GUTTER_PX } from "./geometry";
@@ -121,30 +126,66 @@ const useAvailablePLevels = (): [number, number][] => {
   }, [forecast.data]);
 };
 
-/** Confidence bands. Lifted out of the settings modal, which held nothing else. */
-const ConfidenceBands: FC = () => {
-  const [pLevels, setPLevels] = useGlobalState("pLevels");
-
-  const available = useAvailablePLevels();
-
-  const toggle = (pair: [number, number]) => {
-    const next = pLevels.some(([lower]) => lower === pair[0])
-      ? pLevels.filter(([lower]) => lower !== pair[0])
-      : [...pLevels, pair];
-    setPLevels(next);
-    setArraySettingInCookieStorage(CookieStorageKeys.P_LEVELS, next);
-  };
+const PLevelGroup: FC<{
+  label: string;
+  available: [number, number][];
+  pLevels: [number, number][];
+  setPLevels: (next: [number, number][]) => void;
+}> = ({ label, available, pLevels, setPLevels }) => {
+  const toggle = (pair: [number, number]) =>
+    setPLevels(
+      pLevels.some(([lower]) => lower === pair[0])
+        ? pLevels.filter(([lower]) => lower !== pair[0])
+        : [...pLevels, pair]
+    );
 
   return (
     <>
-      {available.map(([lower, upper]) => (
-        <RailRow
-          key={lower}
-          label={`P${lower} / P${upper}`}
-          on={pLevels.some(([l]) => l === lower)}
-          onToggle={() => toggle([lower, upper])}
+      <span className="block py-0.5 text-2xs uppercase tracking-wider text-content">{label}</span>
+      <div className="pl-3">
+        {available.map(([lower, upper]) => (
+          <RailRow
+            key={lower}
+            label={`P${lower} / P${upper}`}
+            on={pLevels.some(([l]) => l === lower)}
+            onToggle={() => toggle([lower, upper])}
+          />
+        ))}
+      </div>
+    </>
+  );
+};
+
+/** Confidence bands. Lifted out of the settings modal, which held nothing else. */
+const ConfidenceBands: FC = () => {
+  const [pLevels, setPLevels] = useGlobalState("pLevels");
+  const [cloudcastingPLevels, setCloudcastingPLevels] = useGlobalState("cloudcastingPLevels");
+  const focusedCountry = useFocusedCountry();
+  const hasCloudcasting = useNationalChartSeries(focusedCountry).some(
+    (s) => s.key === "BLEND_CLOUDCASTING"
+  );
+
+  const available = useAvailablePLevels();
+
+  return (
+    <>
+      <PLevelGroup
+        label="OCF Forecast"
+        available={available}
+        pLevels={pLevels}
+        setPLevels={(next) => {
+          setPLevels(next);
+          setArraySettingInCookieStorage(CookieStorageKeys.P_LEVELS, next);
+        }}
+      />
+      {hasCloudcasting && (
+        <PLevelGroup
+          label="Cloudcasting"
+          available={available}
+          pLevels={cloudcastingPLevels}
+          setPLevels={setCloudcastingPLevels}
         />
-      ))}
+      )}
     </>
   );
 };
@@ -182,7 +223,7 @@ const NHourSelect: FC = () => {
       <select
         value={nHourForecast}
         onChange={(event) => setNHourForecast(Number(event.target.value))}
-        className="m-0 h-auto w-auto cursor-pointer appearance-none border-0 bg-transparent bg-none p-0 pr-5 pl-1 text-2xs uppercase leading-tight text-content focus:outline-none focus:ring-0 focus-visible:ring-1 focus-visible:ring-interactive dash:text-base dash:tracking-wider"
+        className="m-0 h-auto w-auto cursor-pointer appearance-none border-0 bg-transparent bg-none p-0 pr-5 pl-1 text-2xs uppercase leading-tight text-content focus:outline-none focus:ring-0 focus-visible:ring-1 focus-visible:ring-interactive"
       >
         {N_HOUR_FORECAST_OPTIONS.map((option) => (
           <option key={`n-hour-${option}`} value={option} className="bg-surface text-content">
@@ -202,16 +243,33 @@ const NHourSelect: FC = () => {
 const SeriesToggles: FC = () => {
   const [showNHourView] = useGlobalState("showNHourView");
   const focusedCountry = useFocusedCountry();
-  const seriesConfig = getCountryConfig(focusedCountry)?.nationalChartSeries ?? [];
+  const seriesConfig = useNationalChartSeries(focusedCountry);
+  const cloudcasting = seriesConfig.find((series) => series.key === "BLEND_CLOUDCASTING");
   const generationSources = useGenerationSources(
     focusedCountry ? { country: focusedCountry, source: "solar" } : null
   );
 
   return (
     <div className="flex flex-col">
-      <LegendItem iconClasses="text-solar" symbolStyle="both" label="OCF" dataKey="FORECAST" />
+      <LegendItem
+        fixedSize
+        iconClasses="text-solar"
+        symbolStyle="both"
+        label="OCF"
+        dataKey="FORECAST"
+      />
+      {cloudcasting && (
+        <LegendItem
+          fixedSize
+          iconClasses={cloudcasting.legend!.iconClasses}
+          symbolStyle="both"
+          label={cloudcasting.label}
+          dataKey={cloudcasting.key}
+        />
+      )}
       {showNHourView && (
         <LegendItem
+          fixedSize
           iconClasses="text-series-nHour"
           symbolStyle="both"
           label="hour"
@@ -221,9 +279,10 @@ const SeriesToggles: FC = () => {
       )}
       {seriesConfig
         .slice(1)
-        .filter((series) => !!series.legend)
+        .filter((series) => !!series.legend && series !== cloudcasting)
         .map((series) => (
           <LegendItem
+            fixedSize
             key={`rail-${series.key}`}
             iconClasses={series.legend!.iconClasses}
             symbolStyle="both"
@@ -235,6 +294,7 @@ const SeriesToggles: FC = () => {
         .slice(0, GENERATION_CHART_KEYS.length)
         .map((source, index) => (
           <LegendItem
+            fixedSize
             key={`rail-${GENERATION_CHART_KEYS[index]}`}
             iconClasses="text-solar-light"
             symbolStyle={index === 0 ? "dashed" : undefined}
@@ -242,17 +302,23 @@ const SeriesToggles: FC = () => {
             dataKey={GENERATION_CHART_KEYS[index]}
           />
         ))}
-      <LegendItem
-        iconClasses="text-series-seasonal"
-        label="Seasonal mean"
-        dataKey="SEASONAL_MEAN"
-      />
-      <LegendItem
-        iconClasses="text-series-seasonal"
-        symbolStyle="area"
-        label="Seasonal quantiles"
-        dataKey="SEASONAL_BOUNDS"
-      />
+      {getCountryConfig(focusedCountry)?.seasonalNorms && (
+        <>
+          <LegendItem
+            fixedSize
+            iconClasses="text-series-seasonal"
+            label="Seasonal mean"
+            dataKey="SEASONAL_MEAN"
+          />
+          <LegendItem
+            fixedSize
+            iconClasses="text-series-seasonal"
+            symbolStyle="area"
+            label="Seasonal quantiles"
+            dataKey="SEASONAL_BOUNDS"
+          />
+        </>
+      )}
     </div>
   );
 };
