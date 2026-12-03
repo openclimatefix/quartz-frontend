@@ -10,7 +10,7 @@ dotenv.config();
 
 const { addMatchImageSnapshotPlugin } = require("@simonsmith/cypress-image-snapshot/plugin");
 const { generateSessionCookie } = require("@auth0/nextjs-auth0/testing");
-const { API_V1_PREFIX, API_PREFIX, SITES_API_PREFIX } = require("./constant");
+const { API_V1_PREFIX, SITES_API_PREFIX } = require("./constant");
 
 export default defineConfig({
   viewportWidth: 1280,
@@ -23,7 +23,6 @@ export default defineConfig({
   env: {
     apis: [
       { label: "v1", base: API_V1_PREFIX },
-      { label: "v0", base: API_PREFIX },
       { label: "sites", base: SITES_API_PREFIX }
     ]
   },
