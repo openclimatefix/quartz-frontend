@@ -95,6 +95,10 @@ const urls = [
   ["v1", `/NL/solar/regions/national/forecast?start_utc=${start}&model_name=blend&adjusted=true`],
   [
     "v1",
+    `/NL/solar/regions/national/forecast?start_utc=${start}&model_name=ecmwf_mo_pv_sat_uncurtailed&adjusted=true`
+  ],
+  [
+    "v1",
     `/NL/solar/regions/national/forecast?start_utc=${start}&horizon_minutes=240&adjusted=true`
   ],
   ["v1", "/NL/solar/regions/national/forecast/last-updated?adjusted=true"],
