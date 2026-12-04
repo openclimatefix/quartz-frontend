@@ -122,7 +122,7 @@ export const useAggregateSitesDataForTimestamp = (
       sitesTableData.sites.set(siteId, updatedSiteData);
 
       // region level
-      const region = JSON.parse(site.dno);
+      const region = JSON.parse(site.dno || "null");
       if (region) {
         const regionId: string = region?.dno_id || "";
         const regionName: string = region?.long_name || "";
@@ -149,7 +149,7 @@ export const useAggregateSitesDataForTimestamp = (
       }
 
       // gsp level
-      const gsp = JSON.parse(site.gsp);
+      const gsp = JSON.parse(site.gsp || "null");
       if (gsp) {
         const gspId: string = gsp?.gsp_id || "";
         const gspName: string = gsp?.name || "";
