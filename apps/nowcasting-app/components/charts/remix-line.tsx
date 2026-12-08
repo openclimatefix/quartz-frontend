@@ -5,6 +5,7 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  Customized,
   Line,
   Rectangle,
   ReferenceLine,
@@ -336,6 +337,7 @@ type ChartPointerEvent = {
   activeTooltipIndex?: number;
   activeCoordinate?: { x: number };
   chartX?: number;
+  chartY?: number;
 };
 
 const periodBandShape = (props: any) => (
@@ -409,6 +411,10 @@ const RemixLine: React.FC<RemixLineProps> = ({
   const [globalIsZooming, setGlobalIsZooming] = useGlobalState("globalChartIsZooming");
   const [globalIsZoomed, setGlobalIsZoomed] = useGlobalState("globalChartIsZoomed");
   const [temporaryZoomArea, setTemporaryZoomArea] = useState(defaultZoom);
+  // Vertical (box) zoom is per chart, since each chart has its own Y scale.
+  const [yZoom, setYZoom] = useState<[number, number] | null>(null);
+  const [yDrag, setYDrag] = useState<[number, number] | null>(null); // pixels
+  const yScaleRef = useRef<any>(null);
   const [nHourForecast] = useGlobalState("nHourForecast");
   const [selectedMapRegionIds] = useCountryState("selectedMapRegionIds");
   const [pLevels] = useGlobalState("pLevels");
@@ -745,6 +751,10 @@ const RemixLine: React.FC<RemixLineProps> = ({
     setFilteredPreppedData(preppedData);
   }
 
+  useEffect(() => {
+    if (!globalIsZoomed) setYZoom(null);
+  }, [globalIsZoomed]);
+
   const updateFilteredData = () => {
     const { x1, x2 } = globalZoomArea;
 
@@ -857,8 +867,9 @@ const RemixLine: React.FC<RemixLineProps> = ({
                   : setTimeOfInterest(label);
               }
             }}
-            onMouseDown={(e?: { activeLabel?: string }) => {
+            onMouseDown={(e?: ChartPointerEvent) => {
               if (!zoomEnabled) return;
+              setYDrag(e?.chartY === undefined ? null : [e.chartY, e.chartY]);
               setTemporaryZoomArea(globalZoomArea);
               setGlobalIsZooming(true);
               let xValue = e?.activeLabel;
@@ -874,6 +885,8 @@ const RemixLine: React.FC<RemixLineProps> = ({
                 let xValue = e?.activeLabel;
                 if (!xValue) return;
                 setGlobalZoomArea((zoom) => ({ ...zoom, x2: xValue || "" }));
+                const y = e?.chartY;
+                if (y !== undefined) setYDrag((d) => d && [d[0], y]);
               }
             }}
             onMouseLeave={() => setHoverLabelIfChanged(null)}
@@ -896,11 +909,26 @@ const RemixLine: React.FC<RemixLineProps> = ({
                   }
                   setGlobalZoomArea({ x1, x2 });
                   setGlobalIsZoomed(true);
+                  // A mostly-flat drag is a time zoom; only a real vertical drag crops Y.
+                  const scale = yScaleRef.current;
+                  if (yDrag && scale && Math.abs(yDrag[0] - yDrag[1]) > 10) {
+                    setYZoom([
+                      Math.max(0, scale.invert(Math.max(...yDrag))),
+                      scale.invert(Math.min(...yDrag))
+                    ]);
+                  }
                 }
                 setGlobalIsZooming(false);
+                setYDrag(null);
               }
             }}
           >
+            <Customized
+              component={(props: any) => {
+                yScaleRef.current = props.yAxisMap?.["y-axis"]?.scale;
+                return null;
+              }}
+            />
             <CartesianGrid
               verticalFill={[plot.bandA, plot.bandB]}
               // Alpha lives in the token requests above, not here: a blanket fillOpacity
@@ -961,8 +989,12 @@ const RemixLine: React.FC<RemixLineProps> = ({
               yAxisId={"y-axis"}
               tick={{ fill: plot.axis, style: { fontSize: "10px", fontFamily: MONO } }}
               tickLine={false}
-              ticks={leftTicks}
-              domain={globalIsZoomed && !isSitesChart ? [0, Number(zoomYMax * 1.1)] : [0, leftTop]}
+              ticks={yZoom ? undefined : leftTicks}
+              domain={
+                yZoom ??
+                (globalIsZoomed && !isSitesChart ? [0, Number(zoomYMax * 1.1)] : [0, leftTop])
+              }
+              allowDataOverflow={!!yZoom}
               label={{
                 value: isSitesChart ? "Generation (KW)" : `Generation (${displayUnit})`,
                 angle: 270,
@@ -1450,6 +1482,8 @@ const RemixLine: React.FC<RemixLineProps> = ({
               <ReferenceArea
                 x1={globalZoomArea?.x1}
                 x2={globalZoomArea?.x2}
+                y1={yDrag ? yScaleRef.current?.invert(yDrag[0]) : undefined}
+                y2={yDrag ? yScaleRef.current?.invert(yDrag[1]) : undefined}
                 className="fill-interactive"
                 fillOpacity={0.2}
                 xAxisId={"x-axis"}
