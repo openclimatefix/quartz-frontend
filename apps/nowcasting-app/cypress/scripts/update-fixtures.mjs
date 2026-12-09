@@ -169,8 +169,8 @@ async function getToken() {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       grant_type: "password",
-      username: process.env.NEXT_PUBLIC_AUTH0_USERNAME,
-      password: process.env.NEXT_PUBLIC_AUTH0_PASSWORD,
+      username: process.env.E2E_AUTH0_USERNAME,
+      password: process.env.E2E_AUTH0_PASSWORD,
       audience: process.env.NEXT_PUBLIC_AUTH0_API_AUDIENCE,
       scope: "openid profile email",
       client_id: process.env.AUTH0_CLIENT_ID,
