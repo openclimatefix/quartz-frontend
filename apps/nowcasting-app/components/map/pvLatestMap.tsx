@@ -217,8 +217,9 @@ const PvLatestMap: React.FC<PvLatestMapProps> = ({ className, activeUnit, setAct
   // list moves, never when a value does. Values go out through `setFeatureState`.
   const appliedGeometryRef = useRef<FeatureCollection | null>(null);
   const appliedStatesRef = useRef<Map<string | number, MapFeatureState> | null>(null);
-  // Mapbox has drawn the current regions and colours and is not moving. Read by Cypress `waitForMap`.
-  const [isMapIdle, setIsMapIdle] = useState(false);
+  // The feature states Mapbox last went idle with, drawn and not moving. Compared to the current
+  // ones so a colour change (e.g. a cursor step) reads as not ready until drawn. Read by Cypress.
+  const [idleStates, setIdleStates] = useState<typeof featureStates | null>(null);
   const statesRef = useRef(featureStates);
   statesRef.current = featureStates;
   const appliedPaintRef = useRef<unknown>(null);
@@ -609,12 +610,14 @@ const PvLatestMap: React.FC<PvLatestMapProps> = ({ className, activeUnit, setAct
         }
       });
       map.on("idle", () =>
-        setIsMapIdle(
+        setIdleStates(
           !pendingGeometryReloadRef.current && appliedStatesRef.current === statesRef.current
+            ? statesRef.current
+            : null
         )
       );
-      map.on("dataloading", () => setIsMapIdle(false));
-      map.on("movestart", () => setIsMapIdle(false));
+      map.on("dataloading", () => setIdleStates(null));
+      map.on("movestart", () => setIdleStates(null));
     } else if (appliedPaintRef.current !== paint) {
       // Only when the unit or the encoding changed. The `Map` wrapper re-invokes this on every
       // render, so an unguarded pair of `setPaintProperty` calls would re-validate the style on
@@ -782,7 +785,9 @@ const PvLatestMap: React.FC<PvLatestMapProps> = ({ className, activeUnit, setAct
   return (
     <div
       className={`pv-map relative h-full w-full ${className}`}
-      data-map-ready={!isLoading && hasValues && !!geometry && isMapIdle ? "true" : undefined}
+      data-map-ready={
+        !isLoading && hasValues && !!geometry && idleStates === featureStates ? "true" : undefined
+      }
     >
       {
         <>
