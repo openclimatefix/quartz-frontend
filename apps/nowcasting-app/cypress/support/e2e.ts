@@ -57,6 +57,12 @@ afterEach(() => {
 Cypress.Commands.add("mockApi", () => {
   const apis: Api[] = Cypress.env("apis");
 
+  // Basemap pinned to its background colour, so Mapbox style or tile changes can't shift the snapshots.
+  cy.intercept(
+    { hostname: "api.mapbox.com", pathname: /^\/styles\/v1\// },
+    { fixture: "mapbox-style.json" }
+  );
+
   cy.fixture("frozen-now.json").then(({ frozenNow }) => {
     cy.clock(new Date(frozenNow).getTime(), ["Date"]);
   });
