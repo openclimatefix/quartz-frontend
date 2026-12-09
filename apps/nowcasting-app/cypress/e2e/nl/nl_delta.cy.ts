@@ -8,7 +8,11 @@ describe("NL delta", () => {
     cy.get('[data-cy="country-toggle-NL"]').click().should("have.attr", "aria-checked", "true");
     cy.get('[data-cy="map-mode-delta"]').click().should("have.attr", "aria-pressed", "true");
 
-    cy.get("body").type("{leftArrow}".repeat(96));
+    // Back 24h: 8 PageDowns of 180 min, any cadence. Focus first: `type` would click the track and move the cursor.
+    cy.get('[role="slider"][aria-label^="Time cursor"]')
+      .focus()
+      .type("{pageDown}".repeat(8))
+      .blur();
 
     // Loaded: the delta header is up, nothing is still loading.
     cy.get('[data-test="delta-header-figure"]').should("be.visible");

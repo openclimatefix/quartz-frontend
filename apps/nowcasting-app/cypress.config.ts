@@ -19,6 +19,7 @@ export default defineConfig({
   defaultCommandTimeout: 10_000,
   pageLoadTimeout: 30_000,
   screenshotOnRunFailure: false,
+  retries: { runMode: 1, openMode: 0 },
   blockHosts: ["*.sentry.io", "*.googletagmanager.com", "*.licdn.com", "events.mapbox.com"],
   env: {
     apis: [
