@@ -217,6 +217,9 @@ const PvLatestMap: React.FC<PvLatestMapProps> = ({ className, activeUnit, setAct
   // list moves, never when a value does. Values go out through `setFeatureState`.
   const appliedGeometryRef = useRef<FeatureCollection | null>(null);
   const appliedStatesRef = useRef<Map<string | number, MapFeatureState> | null>(null);
+  // The feature states Mapbox last went idle with, drawn and not moving. Compared to the current
+  // ones so a colour change (e.g. a cursor step) reads as not ready until drawn. Read by Cypress.
+  const [idleStates, setIdleStates] = useState<typeof featureStates | null>(null);
   const statesRef = useRef(featureStates);
   statesRef.current = featureStates;
   const appliedPaintRef = useRef<unknown>(null);
@@ -606,6 +609,15 @@ const PvLatestMap: React.FC<PvLatestMapProps> = ({ className, activeUnit, setAct
           appliedStatesRef.current = statesRef.current;
         }
       });
+      map.on("idle", () =>
+        setIdleStates(
+          !pendingGeometryReloadRef.current && appliedStatesRef.current === statesRef.current
+            ? statesRef.current
+            : null
+        )
+      );
+      map.on("dataloading", () => setIdleStates(null));
+      map.on("movestart", () => setIdleStates(null));
     } else if (appliedPaintRef.current !== paint) {
       // Only when the unit or the encoding changed. The `Map` wrapper re-invokes this on every
       // render, so an unguarded pair of `setPaintProperty` calls would re-validate the style on
@@ -771,7 +783,12 @@ const PvLatestMap: React.FC<PvLatestMapProps> = ({ className, activeUnit, setAct
   }
 
   return (
-    <div className={`pv-map relative h-full w-full ${className}`}>
+    <div
+      className={`pv-map relative h-full w-full ${className}`}
+      data-map-ready={
+        !isLoading && hasValues && !!geometry && idleStates === featureStates ? "true" : undefined
+      }
+    >
       {
         <>
           {/* One per enabled country; they render nothing and exist for their hooks. */}
