@@ -101,5 +101,6 @@ const registerMock = (apis: Api[], available: Set<string>) => {
 
 Cypress.Commands.add("waitForMap", () => {
   cy.get(".mapboxgl-canvas").should("be.visible");
-  cy.wait(30000); // wait for 30sec for map to render
+  // Set by pvLatestMap.tsx once the data has loaded and Mapbox has drawn the regions and colours.
+  cy.get('[data-map-ready="true"]', { timeout: 60_000 }).should("exist");
 });
