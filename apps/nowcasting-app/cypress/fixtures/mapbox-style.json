@@ -1,0 +1,28 @@
+{
+  "version": 8,
+  "name": "OCF Dark Clean",
+  "sources": {},
+  "glyphs": "mapbox://fonts/mapbox/{fontstack}/{range}.pbf",
+  "layers": [
+    {
+      "id": "land",
+      "type": "background",
+      "layout": {},
+      "paint": {
+        "background-color": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          "#282a2a",
+          11,
+          "rgb(41, 41, 41)"
+        ]
+      }
+    }
+  ]
+}
