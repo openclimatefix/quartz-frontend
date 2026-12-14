@@ -10,7 +10,7 @@ Sentry.init({
   // Disable Sentry if on local dev
   enabled:
     process.env.NEXT_PUBLIC_SENTRY_DISABLED !== "true" && process.env.NODE_ENV !== "development",
-  dsn: SENTRY_DSN || "https://73795b548c864e1ea5c4d2aa699db870@o400768.ingest.sentry.io/6149810",
+  dsn: SENTRY_DSN,
   // Adjust this value in production, or use tracesSampler for greater control
   tracesSampleRate: (samplingContext) => {
     // Exclude localhost traffic from being sampled in Sentry
