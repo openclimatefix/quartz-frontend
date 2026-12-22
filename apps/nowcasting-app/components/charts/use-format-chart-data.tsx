@@ -151,6 +151,7 @@ const useFormatChartData = ({
   modelSeries,
   nHourSeries,
   generationSeries,
+  bmMw = 0,
   timeTrigger,
   delta = false,
   gsp = false
@@ -166,6 +167,8 @@ const useFormatChartData = ({
    * (`GENERATION`, `GENERATION_UPDATED`); NL has one. Never assume a pair.
    */
   generationSeries?: ChartSeriesInput[];
+  /** BM solar capacity to scale the "incl. BM" lines up by; 0 draws none. */
+  bmMw?: number;
   timeTrigger?: string;
   delta?: boolean;
   gsp?: boolean;
@@ -212,6 +215,7 @@ const useFormatChartData = ({
         slotForInstant(cursorNow(cadenceMinutes), focusedCountry)
       );
       const chartMap: Record<string, ChartData> = {};
+      const bmFactor = 1 + bmMw / forecastSeries!.capacityMw!;
 
       const addDataToMap = (
         dataPoint: any,
@@ -238,7 +242,10 @@ const useFormatChartData = ({
           addDataToMap(
             point,
             (db: SeriesPoint) => db.timeUtc,
-            (db: SeriesPoint) => ({ [key]: db.powerMw })
+            (db: SeriesPoint) => ({
+              [key]: db.powerMw,
+              ...(bmMw && { [`${key}_BM`]: db.powerMw * bmFactor })
+            })
           )
         );
       }
@@ -246,7 +253,10 @@ const useFormatChartData = ({
         addDataToMap(
           fc,
           (db: SeriesPoint) => db.timeUtc,
-          (db: SeriesPoint) => getForecastChartData(timeNow, db)
+          (db: SeriesPoint) => ({
+            ...getForecastChartData(timeNow, db),
+            ...(bmMw && { FORECAST_BM: db.powerMw * bmFactor })
+          })
         );
         if (fc.plevels && pLevels.length) {
           const plevelValues = fc.plevels;
@@ -383,6 +393,7 @@ const useFormatChartData = ({
     modelSeries,
     nHourSeries,
     generationSeries,
+    bmMw,
     timeTrigger,
     nHourForecast,
     pLevels,

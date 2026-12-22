@@ -51,7 +51,8 @@ jest.mock("../../../hooks/data/use-country-format", () => ({
 }));
 jest.mock("../../../hooks/data/use-map-geometry", () => ({
   __esModule: true,
-  useLevelGroupings: () => ({ data: scenario.derived?.groupings })
+  useLevelGroupings: () => ({ data: scenario.derived?.groupings }),
+  useGeoAsset: () => ({ data: undefined })
 }));
 jest.mock("../../../hooks/data/use-regions", () => ({
   __esModule: true,

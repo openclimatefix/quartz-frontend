@@ -29,6 +29,7 @@ import {
   useNationalGeneration
 } from "../../hooks/data";
 import type { Scope } from "../../lib/domain/types";
+import { useBmMw } from "../../hooks/data/use-bm-mw";
 import { forecastSeriesModel } from "../../config/countries";
 
 /**
@@ -183,11 +184,13 @@ const PvRemixChart: FC<{
   // `useCursorRange`, the same window the scrub track uses, so `chartLimits` had no other reader
   // and went with it.
 
+  const bmMw = useBmMw();
   const chartData = useFormatChartData({
     forecastSeries,
     modelSeries,
     nHourSeries: nHour.data,
     generationSeries,
+    bmMw,
     timeTrigger: selectedTime
   });
 

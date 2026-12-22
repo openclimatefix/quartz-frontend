@@ -91,6 +91,27 @@ const ChartLegend: FC<{ generationKeys: readonly string[] }> = ({ generationKeys
       iconClasses: "text-solar-light",
       symbolStyle: index === 0 ? ("dashed" as const) : undefined
     })),
+    ...(focusedCountry === "GB"
+      ? [
+          {
+            key: "FORECAST_BM",
+            label: "OCF incl. BM",
+            iconClasses: "text-solar",
+            symbolStyle: "dashed" as const
+          },
+          {
+            key: "GENERATION_BM",
+            label: "PV Live est. incl. BM",
+            iconClasses: "text-solar-light",
+            symbolStyle: "dashed" as const
+          },
+          {
+            key: "GENERATION_UPDATED_BM",
+            label: "PV Live updated incl. BM",
+            iconClasses: "text-solar-light"
+          }
+        ].map((entry) => ({ ...entry, strokeOpacity: 0.6 }))
+      : []),
     ...(getCountryConfig(focusedCountry)?.seasonalNorms
       ? [
           {

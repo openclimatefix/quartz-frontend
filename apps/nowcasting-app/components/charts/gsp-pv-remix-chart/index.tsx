@@ -36,6 +36,7 @@ import React, { FC, useMemo } from "react";
 import { getTicks } from "../../helpers/chartUtils";
 import { Y_MAX_TICKS } from "../../../constant";
 import type { TimeSeries } from "../../../lib/domain/types";
+import { useBmMw } from "../../../hooks/data/use-bm-mw";
 
 /**
  * Plural of a region-type label, for "3 GSPs selected" / "3 Provinces selected".
@@ -349,17 +350,21 @@ const GspPvRemixChart: FC<{
           displayDecimalsFor(displayUnit)
         );
 
+  const bmMw = useBmMw(
+    isSingleGsp ? [gspRegionData.region?.name ?? ""] : selection.regionNames ?? []
+  );
   const chartData = useFormatChartData({
     forecastSeries: activeForecast,
     nHourSeries: isSingleGsp && show4hView ? gspRegionData.nHour : undefined,
     generationSeries: activeGenerationSeries,
+    bmMw,
     timeTrigger: selectedTime,
     delta: deltaView,
     gsp: true
   });
 
   // set ymax to the installed capacity of the graph
-  let yMax = gspInstalledCapacity || 100;
+  let yMax = gspInstalledCapacity + bmMw || 100;
   yMax = getRoundedTickBoundary(yMax, Y_MAX_TICKS);
 
   // If multiple GSPs are selected, hide the N-hour data, if any

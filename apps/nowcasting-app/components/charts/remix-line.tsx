@@ -120,6 +120,9 @@ export type ChartDataBase = {
 
   FORECAST?: number;
   PAST_FORECAST?: number;
+  FORECAST_BM?: number;
+  GENERATION_BM?: number;
+  GENERATION_UPDATED_BM?: number;
   N_HOUR_FORECAST?: number;
   N_HOUR_PAST_FORECAST?: number;
 
@@ -156,8 +159,11 @@ const GENERATION_KEYS = ["GENERATION", "GENERATION_UPDATED"] as const;
 const toolTiplabels: Record<string, string> = {
   GENERATION: "PV Live estimate",
   GENERATION_UPDATED: "PV Live Actual",
+  GENERATION_BM: "PV Live est. incl. BM",
+  GENERATION_UPDATED_BM: "PV Live updated incl. BM",
   FORECAST: "OCF",
   PAST_FORECAST: "OCF",
+  FORECAST_BM: "OCF incl. BM",
   INTRADAY_ECMWF_ONLY: "ECMWF-only",
   PAST_INTRADAY_ECMWF_ONLY: "ECMWF-only",
   MET_OFFICE_ONLY: "Met Office-only",
@@ -181,8 +187,11 @@ const toolTipColors: Record<string, string> = {
   // being compared against, which is the brand's "mono-coloured comparative graph".
   GENERATION_UPDATED: theme.extend.colors.solar.light,
   GENERATION: theme.extend.colors.solar.light,
+  GENERATION_BM: theme.extend.colors.solar.light,
+  GENERATION_UPDATED_BM: theme.extend.colors.solar.light,
   FORECAST: yellow,
   PAST_FORECAST: yellow,
+  FORECAST_BM: yellow,
   INTRADAY_ECMWF_ONLY: ecmwfOnly,
   PAST_INTRADAY_ECMWF_ONLY: ecmwfOnly,
   MET_OFFICE_ONLY: metOfficeOnly,
@@ -735,8 +744,15 @@ const RemixLine: React.FC<RemixLineProps> = ({
     7000, 8000, 9000, 10000, 11000, 12000
   ];
 
-  let zoomYMax = getZoomYMax(filteredPreppedData);
-  zoomYMax = getRoundedTickBoundary(zoomYMax || 0, yMaxZoom_Levels);
+  let zoomYMax = Math.max(
+    getZoomYMax(filteredPreppedData) || 0,
+    ...filteredPreppedData.flatMap((d) => [
+      d.FORECAST_BM ?? 0,
+      d.GENERATION_BM ?? 0,
+      d.GENERATION_UPDATED_BM ?? 0
+    ])
+  );
+  zoomYMax = getRoundedTickBoundary(zoomYMax, yMaxZoom_Levels);
 
   //reset zoom state
   function handleZoomOut() {
@@ -1362,6 +1378,27 @@ const RemixLine: React.FC<RemixLineProps> = ({
               hide={!visibleLines.includes("UNCURTAILED")}
               isAnimationActive={false}
             />
+            {[
+              { key: "GENERATION_BM", dash: "5 5" },
+              { key: "GENERATION_UPDATED_BM", dash: undefined },
+              { key: "FORECAST_BM", dash: "2 3" }
+            ].map(({ key, dash }) => (
+              <Line
+                key={key}
+                type="monotone"
+                dataKey={key}
+                dot={hoverDot}
+                activeDot={isSitesChart}
+                xAxisId={"x-axis"}
+                yAxisId={"y-axis"}
+                stroke={toolTipColors[key]}
+                strokeOpacity={0.6}
+                strokeDasharray={dash}
+                strokeWidth={largeScreenMode ? 4 : 2}
+                hide={!visibleLines.includes(key)}
+                isAnimationActive={false}
+              />
+            ))}
             <Line
               type="monotone"
               dataKey="GENERATION"

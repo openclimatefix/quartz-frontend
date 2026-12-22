@@ -122,6 +122,25 @@ describe("the guard", () => {
   });
 });
 
+describe("incl. BM", () => {
+  test("scales the forecast and each actual by the capacity ratio, only when there is BM", () => {
+    const props = baseProps({
+      forecastSeries: ts([[BEFORE_BST, 70]]),
+      generationSeries: [
+        { key: "GENERATION", series: ts([[BEFORE_BST, 60]]) },
+        { key: "GENERATION_UPDATED", series: ts([[BEFORE_BST, 50]]) }
+      ]
+    });
+    const datum = at(run({ ...props, bmMw: NATIONAL_CAPACITY }), "2025-07-01T10:00");
+    expect(datum).toMatchObject({
+      FORECAST_BM: 140,
+      GENERATION_BM: 120,
+      GENERATION_UPDATED_BM: 100
+    });
+    expect(at(run(props), "2025-07-01T10:00")).not.toHaveProperty("FORECAST_BM");
+  });
+});
+
 describe("past/future forecast split", () => {
   test("a targetTime after now is FORECAST only", () => {
     const datum = at(
