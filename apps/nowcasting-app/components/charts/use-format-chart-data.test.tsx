@@ -105,14 +105,22 @@ afterEach(() => {
 });
 
 describe("the guard", () => {
-  test("returns [] unless forecastSeries, every generationSeries entry and timeTrigger are all present", () => {
+  test("returns [] unless forecastSeries and timeTrigger are both present", () => {
     expect(run(baseProps())).toEqual([]);
 
     expect(run(baseProps({ forecastSeries: undefined }))).toEqual([]);
     expect(run(baseProps({ timeTrigger: undefined }))).toEqual([]);
-    expect(
-      run(baseProps({ generationSeries: [{ key: "GENERATION", series: undefined }] }))
-    ).toEqual([]);
+  });
+
+  // Incident 2026-11-23: a failed generation request emptied the whole chart.
+  test("the forecast is drawn when generation has not loaded or has failed", () => {
+    const data = run(
+      baseProps({
+        forecastSeries: ts([[AFTER_BST, 123]]),
+        generationSeries: [{ key: "GENERATION", series: undefined }]
+      })
+    );
+    expect(at(data, "2025-07-01T11:00").FORECAST).toBe(123);
   });
 
   // Empty arrays/series are truthy, so "no data yet" and "data, but none of it" are the same
@@ -801,21 +809,20 @@ describe("the canonical (v1) inputs", () => {
     );
   });
 
-  // The guard is now "every generation series this country HAS", not "both pvlive regimes".
-  // A single-observer country must render on one series rather than waiting for a second
-  // that does not exist.
   test("one generation series is enough for a single-observer country", () => {
     expect(run(canonical())).not.toEqual([]);
   });
 
-  test("a two-observer country waits for both", () => {
+  test("a two-observer country draws whichever observers have loaded", () => {
     const oneLoaded = canonical({
       generationSeries: [
         { key: "GENERATION", series: ts([[BEFORE_BST, 5]]) },
         { key: "GENERATION_UPDATED", series: undefined }
       ]
     });
-    expect(run(oneLoaded)).toEqual([]);
+    const row = at(run(oneLoaded), "2025-07-01T10:00");
+    expect(row.GENERATION).toBe(5);
+    expect(row.GENERATION_UPDATED).toBeUndefined();
 
     const bothLoaded = canonical({
       generationSeries: [

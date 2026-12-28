@@ -32,6 +32,7 @@ import {
   slotForInstant
 } from "../../../lib/time/cursor";
 import Spinner from "../../icons/spinner";
+import FailedStateMap from "../../map/failedState";
 import React, { FC, useMemo } from "react";
 import { getTicks } from "../../helpers/chartUtils";
 import { Y_MAX_TICKS } from "../../../constant";
@@ -233,9 +234,9 @@ const GspPvRemixChart: FC<{
   const gspInstalledCapacity = isSingleGsp
     ? gspRegionData.region?.capacityMw || 0
     : gspAggregateData.capacityMw || 0;
-  const dataMissing = isSingleGsp
-    ? gspRegionData.isLoading || gspRegionData.hasError
-    : gspAggregateData.isLoading || gspAggregateData.hasError;
+  const forecastFailed = isSingleGsp
+    ? gspRegionData.hasError
+    : gspAggregateData.hasError || (isGroupSelection && !!groupings.error);
 
   /**
    * The title, off the level's own label rather than off the string `"gsp"`.
@@ -341,7 +342,7 @@ const GspPvRemixChart: FC<{
   // the unit alongside it and converts back to MW for its colour buckets, so the thresholds
   // are unaffected by how the number is written.
   const deltaValue =
-    dataMissing || pvValueMw === null || forecastPvMw === null
+    pvValueMw === null || forecastPvMw === null
       ? NO_VALUE
       : displayUnit === "MW"
       ? (pvValueMw - forecastPvMw).toFixed(1)
@@ -404,9 +405,9 @@ const GspPvRemixChart: FC<{
       </div>
       {/* Same well as the national chart — see `pv-remix-chart.tsx`. */}
       <div className="relative mx-2 mb-2 flex-1 overflow-hidden rounded-md border-[0.5px] border-edge bg-plot-base shadow-well">
-        {!!dataMissing && (
+        {!activeForecast && (
           <div className="h-full absolute flex pb-7 items-center justify-center inset-0 z-30">
-            <Spinner />
+            {forecastFailed ? <FailedStateMap error="Failed to load" /> : <Spinner />}
           </div>
         )}
         <RemixLine

@@ -4,42 +4,50 @@ import useGlobalState from "../helpers/globalState";
 import type { CoverageGap } from "./country-coverage";
 import { CONTROL_ROW } from "./control-button";
 
-type Reason = "no-forecast" | "no-forecast-at-cursor" | "no-actuals-at-cursor";
+type Reason = "no-forecast" | "actuals-failed" | "no-forecast-at-cursor" | "no-actuals-at-cursor";
 
 /**
  * `no-data` splits by map: on the forecast fill the missing thing is a forecast, on the delta
  * fill it is usually the actuals, since generation reports late (the GB stale-cache case).
  */
 const reasonOf = ({ state, metric }: CoverageGap): Reason =>
-  state === "no-forecast"
-    ? "no-forecast"
+  state !== "no-data"
+    ? state
     : metric === "delta"
     ? "no-actuals-at-cursor"
     : "no-forecast-at-cursor";
 
 const REASON_TEXT: Record<Reason, string> = {
   "no-forecast": "No data loaded",
+  "actuals-failed": "Actuals failed to load",
   "no-forecast-at-cursor": "No forecast for this time",
   "no-actuals-at-cursor": "No actuals yet for this time"
 };
 
 const REASON_TITLE: Record<Reason, string> = {
   "no-forecast": "Nothing has arrived for the whole fetched window, not just this instant.",
+  "actuals-failed":
+    "The request for reported generation failed, so there is no delta to draw. Retrying automatically.",
   "no-forecast-at-cursor":
     "No region has a forecast for this moment. Try selecting a previous period.",
   "no-actuals-at-cursor":
     "No region has reported generation for this moment yet, so there is no delta to draw. Try selecting a previous period."
 };
 
-const REASON_ORDER: Reason[] = ["no-forecast", "no-forecast-at-cursor", "no-actuals-at-cursor"];
+const REASON_ORDER: Reason[] = [
+  "no-forecast",
+  "actuals-failed",
+  "no-forecast-at-cursor",
+  "no-actuals-at-cursor"
+];
 
 /**
  * Country-level legibility, beside the country toggle in the header.
  *
  * Renders nothing for a country that is `ok` or still `loading` — being quiet near the
  * publishing edge is the *common* case (Phase 6 followup, Track M's brief), not an error, so it
- * must not read as an alarm. It only speaks up for `no-forecast` and `no-data`, the two cases
- * that look, from the map alone, identical to "the map is broken".
+ * must not read as an alarm. It only speaks up for `no-forecast`, `no-data` and
+ * `actuals-failed`, which look, from the map alone, identical to "the map is broken".
  *
  * It used to sit in the map's top-left overlay corner, which the chart card now covers. The
  * header is where countries are switched on, so a note naming one sits next to its switch.

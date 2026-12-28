@@ -77,6 +77,7 @@ export type CountryStatus = {
   hasValues: boolean;
   isLoading: boolean;
   error: unknown;
+  actualsError: unknown;
   coverage: CountryCoverage;
 };
 
@@ -86,6 +87,7 @@ const EMPTY_STATUS: CountryStatus = {
   hasValues: false,
   isLoading: false,
   error: undefined,
+  actualsError: undefined,
   coverage: EMPTY_COUNTRY_COVERAGE
 };
 
@@ -115,7 +117,7 @@ export type EnabledCountryMapData = {
    * one country's 503 does not blank a map that is drawing another country perfectly well.
    */
   hasValues: boolean;
-  /** The first error any country reported, or `undefined`. */
+  /** Set only when EVERY enabled country has failed, so one failure cannot hide the others. */
   error: unknown;
   /**
    * Per-country status, keyed by country code, for every currently enabled country (falling
@@ -181,6 +183,7 @@ const CountryMapLayer: React.FC<LoaderProps> = ({
       hasValues: values.hasValues,
       isLoading: values.isLoading,
       error: values.error,
+      actualsError: values.actualsError,
       coverage
     }),
     [
@@ -189,6 +192,7 @@ const CountryMapLayer: React.FC<LoaderProps> = ({
       values.hasValues,
       values.isLoading,
       values.error,
+      values.actualsError,
       coverage
     ]
   );
@@ -293,7 +297,7 @@ export const useEnabledCountryMapData = (
       ),
       isLoading: statuses.some((entry) => entry.isLoading),
       hasValues: statuses.some((entry) => entry.hasValues),
-      error: statuses.find((entry) => entry.error !== undefined)?.error,
+      error: statuses.every((entry) => entry.error !== undefined) ? statuses[0]?.error : undefined,
       countryStatus: Object.fromEntries(codes.map((code, index) => [code, statuses[index]]))
     };
   }, [codes, statusByCountry]);

@@ -22,10 +22,10 @@ import {
   test
 } from "@jest/globals";
 import React from "react";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { SWRConfig } from "swr";
+import { SWRConfig, useSWRConfig } from "swr";
 
 jest.mock("next/router", () => ({ __esModule: true, default: { push: jest.fn() } }));
 jest.mock("@sentry/nextjs", () => ({ __esModule: true, captureException: jest.fn() }));
@@ -95,6 +95,31 @@ const renderDeltas = (initialTime: string) =>
   });
 
 describe("useGspDeltas", () => {
+  test("a failed refresh over held data is not reported as an error", async () => {
+    const view = renderHook(() => ({ hook: useGspDeltas(FIRST), mutate: useSWRConfig().mutate }), {
+      wrapper
+    });
+    await waitFor(() => {
+      view.rerender();
+      expect(view.result.current.hook.gspDeltas.size).toBeGreaterThan(0);
+      expect(view.result.current.hook.isLoading).toBe(false);
+    });
+
+    let failures = 0;
+    server.use(
+      http.get(`${V1}/GB/solar/generation/period`, () => {
+        failures += 1;
+        return HttpResponse.html("<html>520</html>", { status: 520 });
+      })
+    );
+    await act(async () => {
+      await view.result.current.mutate(() => true).catch(() => undefined);
+    });
+    view.rerender();
+    expect(failures).toBeGreaterThan(0);
+    expect(view.result.current.hook.error).toBeUndefined();
+  });
+
   test("computes observed-minus-forecast in MW, keyed by region name, labelled and bridged to the numeric gspId", async () => {
     const view = renderDeltas(FIRST);
     await waitFor(() => {

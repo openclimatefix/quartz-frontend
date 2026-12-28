@@ -86,6 +86,8 @@ const featureState = (power: number): MapFeatureState => ({
 // The values a country reports, keyed so a test can move one country's numbers and leave the
 // other's — and, crucially, leave both countries' geometry alone.
 let powerFor: Record<string, number> = { GB: 1, NL: 1 };
+let failed: string[] = [];
+const FAILURE = new Error("520");
 jest.mock("./use-map-region-values", () => ({
   __esModule: true,
   default: (_level: unknown, _cursorTime: string, country: string) => ({
@@ -97,7 +99,7 @@ jest.mock("./use-map-region-values", () => ({
     hasValues: true,
     nationalCapacityMw: country === "NL" ? 20 : 100,
     isLoading: false,
-    error: undefined
+    error: failed.includes(country) ? FAILURE : undefined
   })
 }));
 
@@ -133,6 +135,19 @@ describe("the map fan-out", () => {
   beforeEach(() => {
     enabled = ["GB"];
     powerFor = { GB: 1, NL: 1 };
+    failed = [];
+  });
+
+  test("one country failing is not an error for the whole map; all of them failing is", () => {
+    enabled = ["GB", "NL"];
+    failed = ["NL"];
+    const fanOut = renderFanOut();
+    expect(fanOut.data.error).toBeUndefined();
+    expect(fanOut.data.countryStatus.NL.error).toBe(FAILURE);
+
+    failed = ["GB", "NL"];
+    fanOut.rerender("2026-08-04T12:30:00Z");
+    expect(fanOut.data.error).toBe(FAILURE);
   });
 
   test("draws every enabled country, each feature stamped with its country", () => {

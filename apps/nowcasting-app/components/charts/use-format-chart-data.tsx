@@ -196,13 +196,8 @@ const useFormatChartData = ({
     }));
     const nHourPoints = fromTimeSeries(nHourSeries);
 
-    // The guard, generalised: the primary forecast, every generation series the country has,
-    // and a time trigger. Under v0 that was literally "forecast + both pvlive regimes"; the
-    // count of generation series is now a country fact, so a single-observer country waits
-    // for one series rather than forever for a second that does not exist.
-    const generationReady = generation.every((series) => !!series.points);
-
-    if (primaryPoints && generationReady && timeTrigger) {
+    // Generation is not waited for: a slow or failed request must not hide the forecast.
+    if (primaryPoints && timeTrigger) {
       // The split boundary is compared against *data keys*, which are this country's labels —
       // so it has to be the label of the period currently filling, not the cursor instant that
       // names it. `cursorNow` spells a period start now (one rule for every country, see

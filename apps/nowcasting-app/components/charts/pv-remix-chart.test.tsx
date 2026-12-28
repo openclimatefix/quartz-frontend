@@ -30,7 +30,7 @@ import {
 } from "@jest/globals";
 import React from "react";
 import { act, render as rtlRender, screen, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { SWRConfig } from "swr";
 
@@ -391,6 +391,20 @@ describe("the chart's own key", () => {
     await waitFor(() => {
       rerender(view);
       expect(screen.queryAllByText("NED NL Initial")).toHaveLength(1);
+    });
+  });
+});
+
+describe("the spinner over the plot", () => {
+  const spinner = (container: HTMLElement) => container.querySelector('svg[role="status"].w-8');
+
+  test("goes once the forecast is in, even while generation is pending", async () => {
+    server.use(http.get(`${V1}/GB/solar/regions/national/generation`, () => delay("infinite")));
+    const view = renderChart();
+    expect(spinner(view.container)).not.toBeNull();
+    await waitFor(() => {
+      rerender(view);
+      expect(spinner(view.container)).toBeNull();
     });
   });
 });

@@ -95,6 +95,11 @@ export type MapRegionValues = {
   observerLabel: string | undefined;
   isLoading: boolean;
   error: unknown;
+  /**
+   * Set when generation failed and none is held (a failed refresh keeps the old data). Kept out
+   * of `error` because the forecast still draws.
+   */
+  actualsError: unknown;
 };
 
 const SOURCE = "solar";
@@ -131,6 +136,7 @@ export const useMapRegionValues = (
   const focusedCountry = useFocusedCountry();
   const country = countryCode ?? focusedCountry;
   const [cursorNow] = useGlobalState("timeNow");
+  const [comparison] = useGlobalState("comparison");
 
   // The cursor is one instant on the finest *enabled* country's grid; this country's data is
   // published on its own. Resolve both before anything is looked up, or a GB map read at NL's
@@ -230,16 +236,16 @@ export const useMapRegionValues = (
     hasValues: coverage.published > 0,
     nationalCapacityMw,
     observerLabel: mapObserver.label,
-    // `mapObserver` counts: until the manifest names this country's observer the generation
-    // request is deliberately not made, and without this the map would report itself loaded
-    // while still missing every observed value.
+    // Actuals count only on the delta fill, which cannot draw without them. `mapObserver` counts
+    // with them: until the manifest names the observer, the generation request is not made.
     isLoading:
       regions.isLoading ||
       forecast.isLoading ||
-      mapObserver.isLoading ||
-      generation.isLoading ||
-      geo.isLoading,
-    error: forecast.error ?? generation.error ?? regions.error ?? geo.error
+      geo.isLoading ||
+      (comparison !== null && (mapObserver.isLoading || generation.isLoading)),
+    // Not `generation.error`: the map draws from the forecast, so missing actuals must not fail it.
+    error: forecast.error ?? regions.error ?? geo.error,
+    actualsError: generation.data ? undefined : generation.error
   };
 };
 
