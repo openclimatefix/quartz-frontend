@@ -199,12 +199,6 @@ const PvRemixChart: FC<{
     return calculateChartYMax(chartData, MAX_NATIONAL_GENERATION_MW);
   }, [chartData]);
 
-  const hasError = [...forecastResults, ...generationResults, nHour].some(
-    (result) => !!result.error
-  );
-  const waitingForData =
-    !forecastSeries || generationSeries.some((series) => series.series === undefined);
-
   // Click-to-set-time. The label comes off this country's axis, so it may sit between two
   // slots of the shared cursor grid when a finer country is enabled — snap it, so the chart
   // and the map are never a slot apart. On a single-cadence session this is a no-op.
@@ -257,7 +251,7 @@ const PvRemixChart: FC<{
             generationSeries={generation0.data}
             deltaView={false}
           ></ForecastHeader>
-          {waitingForData && !hasError && (
+          {!forecastSeries && !forecast0.error && (
             <div
               className={`h-full absolute flex pb-7 items-center justify-center inset-0 z-30 ${className}`}
             >

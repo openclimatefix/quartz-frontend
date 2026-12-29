@@ -26,6 +26,7 @@ const SOURCE = "solar";
 export type GspDeltasResult = {
   gspDeltas: Map<string, GspDeltaValue>;
   isLoading: boolean;
+  /** From a request that holds no data; a failed refresh over held data is not one. */
   error: unknown;
   /**
    * The scope and window this hook fetched with, so a caller feeding `useLoadingState` can
@@ -190,8 +191,9 @@ export const useGspDeltas = (cursorTime: string): GspDeltasResult => {
 
   return {
     gspDeltas,
-    isLoading: regions.isLoading || forecast.isLoading || generation.isLoading,
-    error: forecast.error ?? generation.error ?? regions.error,
+    isLoading:
+      regions.isLoading || forecast.isLoading || mapObserver.isLoading || generation.isLoading,
+    error: [forecast, generation, regions].find((result) => result.error && !result.data)?.error,
     scope,
     window
   };

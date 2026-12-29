@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { computeCountryCoverage, decideCountryCoverage } from "./country-coverage";
+import { computeCountryCoverage, coverageGaps, decideCountryCoverage } from "./country-coverage";
 import type { MapFeatureState } from "../helpers/data";
 import { DELTA_BUCKET } from "../../constant";
 
@@ -103,5 +103,25 @@ describe("computeCountryCoverage", () => {
       anyValueAtCursor: false,
       anyDeltaAtCursor: false
     });
+  });
+});
+
+describe("coverageGaps", () => {
+  const status = (actualsError?: unknown) => ({
+    isLoading: false,
+    hasValues: true,
+    coverage: { anyValueAtCursor: true, anyDeltaAtCursor: false },
+    actualsError
+  });
+
+  it("tells failed actuals from ones not reported yet, per country", () => {
+    expect(coverageGaps({ GB: status(new Error("520")), NL: status() }, "delta")).toEqual([
+      { code: "GB", state: "actuals-failed", metric: "delta" },
+      { code: "NL", state: "no-data", metric: "delta" }
+    ]);
+  });
+
+  it("says nothing about failed actuals on the forecast fill", () => {
+    expect(coverageGaps({ GB: status(new Error("520")) }, "value")).toEqual([]);
   });
 });

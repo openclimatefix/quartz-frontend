@@ -33,6 +33,8 @@ type Scenario = {
   forecast?: TimeSeries;
   generation?: TimeSeries;
   capacityMw: number;
+  isLoading?: boolean;
+  hasError?: boolean;
   /** A derived level's grouping file, and per-member forecasts the roll-up stub sums. */
   derived?: {
     label: string;
@@ -44,7 +46,10 @@ let scenario: Scenario;
 
 jest.mock("../remix-line", () => ({ __esModule: true, default: () => null }));
 jest.mock("../use-format-chart-data", () => ({ __esModule: true, default: () => [] }));
-jest.mock("../../icons/spinner", () => ({ __esModule: true, default: () => null }));
+jest.mock("../../icons/spinner", () => ({
+  __esModule: true,
+  default: () => <div data-testid="spinner" />
+}));
 jest.mock("../../../hooks/data/use-country-format", () => ({
   __esModule: true,
   useCountryFormatting: () => ({ timezone: "UTC", locale: "en-GB" })
@@ -95,8 +100,8 @@ jest.mock("./use-gsp-region-data", () => {
     region: single ? { capacityMw: scenario.capacityMw, label: "Region" } : undefined,
     capacityMw: scenario.capacityMw,
     memberLabels: ["A", "B"],
-    isLoading: false,
-    hasError: false
+    isLoading: scenario.isLoading ?? false,
+    hasError: scenario.hasError ?? false
   });
   return {
     __esModule: true,
@@ -269,6 +274,39 @@ describe("C6: a missing value is a placeholder, a published 0 is 0", () => {
     expect(container.querySelector("span.text-solar-light")?.textContent).toBe("0.0");
     expect(nowFigure(container)).toBe("0");
     expect(deltaFigure(container)).toBe("0.0");
+  });
+});
+
+describe("slow or failed requests", () => {
+  const base = { country: "GB", level: "gsp", selectedRegions: ["67"], capacityMw: 400 };
+
+  test("generation missing: the forecast is not covered by a spinner", () => {
+    scenario = { ...base, isLoading: true, forecast: series([["16:30", 130]]) };
+    const { container, queryByTestId } = renderChart();
+    expect(queryByTestId("spinner")).toBeNull();
+    expect(container.textContent).not.toContain("Failed to load");
+  });
+
+  test("forecast pending: a spinner", () => {
+    scenario = { ...base };
+    expect(renderChart().queryByTestId("spinner")).not.toBeNull();
+  });
+
+  test("forecast failed: says so instead of spinning forever", () => {
+    scenario = { ...base, hasError: true };
+    const { container, queryByTestId } = renderChart();
+    expect(queryByTestId("spinner")).toBeNull();
+    expect(container.textContent).toContain("Failed to load");
+  });
+
+  test("a failed refresh keeps the delta figure when both sides are held", () => {
+    scenario = {
+      ...base,
+      hasError: true,
+      forecast: series([["15:30", 100]]),
+      generation: series([["15:30", 90]])
+    };
+    expect(deltaFigure(renderChart(true).container)).toContain("10.0");
   });
 });
 

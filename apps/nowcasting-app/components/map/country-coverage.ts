@@ -92,20 +92,21 @@ export const computeCountryCoverage = (
 /** One enabled country the map has nothing to draw for — what the header's pills say. */
 export type CoverageGap = {
   code: string;
-  state: "no-forecast" | "no-data";
+  /** `actuals-failed` is a delta map's `no-data` whose generation request failed. */
+  state: "no-forecast" | "no-data" | "actuals-failed";
   /** Which map asked: a `no-data` gap means a missing forecast on one, missing actuals on the other. */
   metric: "value" | "delta";
 };
 
 /**
- * The countries worth a note: `no-forecast` and `no-data` only, since `loading` near the
+ * The countries worth a note: `no-forecast`, `no-data` and `actuals-failed` only, since `loading` near the
  * publishing edge is the common case and `ok` has nothing to say. Sorted by code so the list
  * does not reorder as countries report in.
  */
 export const coverageGaps = (
   countryStatus: Record<
     string,
-    { isLoading: boolean; hasValues: boolean; coverage: CountryCoverage }
+    { isLoading: boolean; hasValues: boolean; coverage: CountryCoverage; actualsError?: unknown }
   >,
   metric: "value" | "delta"
 ): CoverageGap[] => {
@@ -117,7 +118,11 @@ export const coverageGaps = (
       anyAtCursor:
         metric === "value" ? status.coverage.anyValueAtCursor : status.coverage.anyDeltaAtCursor
     });
-    if (state === "no-forecast" || state === "no-data") gaps.push({ code, state, metric });
+    if (state === "no-data" && metric === "delta" && status.actualsError) {
+      gaps.push({ code, state: "actuals-failed", metric });
+    } else if (state === "no-forecast" || state === "no-data") {
+      gaps.push({ code, state, metric });
+    }
   }
   return gaps.sort((a, b) => a.code.localeCompare(b.code));
 };

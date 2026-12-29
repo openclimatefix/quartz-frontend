@@ -7,7 +7,7 @@
  * Everything around the component is stubbed: what is under test is whether rendering it writes
  * `selectedISOTime`, and the rows `useFormatChartData` returns are the only input that decides it.
  */
-import { beforeEach, describe, expect, jest, test } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, jest, test } from "@jest/globals";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 
@@ -18,10 +18,14 @@ const rows = [
   { formattedDate: "2026-09-29T11:30", FORECAST: 9400 }
 ];
 
+type Result = { data?: unknown; error?: unknown; isLoading?: boolean };
+const LOADED: Result = { data: { values: [] } };
+const NO_DELTAS = { gspDeltas: new Map(), isLoading: false, error: undefined as unknown };
+let mockGeneration: Result = LOADED;
+let mockForecast: Result = LOADED;
+let mockGspDeltas = NO_DELTAS;
 let mockChartSeries: { key: string; model: string }[] = [];
-const mockUseNationalForecast = jest.fn((_scope: unknown, _opts: unknown) => ({
-  data: { values: [] }
-}));
+const mockUseNationalForecast = jest.fn((_scope: unknown, _opts: unknown) => mockForecast);
 jest.mock("../../../hooks/data", () => ({
   __esModule: true,
   NATIONAL_REGION_TYPE: "national",
@@ -30,12 +34,12 @@ jest.mock("../../../hooks/data", () => ({
   useLoadingState: () => ({}),
   useNationalChartSeries: () => mockChartSeries,
   useNationalForecast: (scope: unknown, opts: unknown) => mockUseNationalForecast(scope, opts),
-  useNationalGeneration: () => ({ data: { values: [] } })
+  useNationalGeneration: () => mockGeneration
 }));
 jest.mock("../use-format-chart-data", () => ({ __esModule: true, default: () => rows }));
 jest.mock("./use-gsp-deltas", () => ({
   __esModule: true,
-  default: () => ({ gspDeltas: undefined, scope: null, window: undefined })
+  default: () => ({ ...mockGspDeltas, scope: null, window: undefined })
 }));
 jest.mock("../../hooks/use-and-update-selected-time", () => ({
   __esModule: true,
@@ -55,6 +59,10 @@ jest.mock("../gsp-pv-remix-chart", () => ({ __esModule: true, default: () => nul
 jest.mock("../../shell/chart-scrubber", () => ({ __esModule: true, default: () => null }));
 jest.mock("../chart-legend", () => ({ __esModule: true, default: () => null }));
 jest.mock("../DataLoadingChartStatus", () => ({ __esModule: true, default: () => null }));
+jest.mock("../../icons/spinner", () => ({
+  __esModule: true,
+  default: () => <div data-testid="spinner" />
+}));
 jest.mock("./delta-buckets-ui", () => ({ __esModule: true, default: () => null }));
 jest.mock("../../delta-forecast-label", () => ({ __esModule: true, default: () => null }));
 
@@ -78,6 +86,87 @@ describe("DeltaChart on entry", () => {
     expect(getGlobalState("selectedISOTime")).toBe(cursor);
     // The existing empty state is what the user sees there.
     expect(screen.getByText(/No actuals yet for this time/)).toBeTruthy();
+  });
+});
+
+describe("DeltaChart when generation is slow or failing", () => {
+  const failed: Result = { error: new Error("520"), isLoading: false };
+  const pending: Result = { isLoading: true };
+  const inRange = periodForLabel("2026-09-29T11:00:00.000Z", "GB").start;
+
+  beforeEach(() => {
+    setGlobalState("selectedISOTime", inRange);
+  });
+  afterEach(() => {
+    mockGeneration = LOADED;
+    mockForecast = LOADED;
+    mockGspDeltas = NO_DELTAS;
+  });
+
+  test("generation failed: the view shows, and the table says it failed", () => {
+    mockGeneration = failed;
+    mockGspDeltas = { ...NO_DELTAS, error: new Error("520") };
+    render(<DeltaChart />);
+    expect(screen.queryByTestId("spinner")).toBeNull();
+    expect(screen.getByText(/Regional deltas failed to load/)).toBeTruthy();
+    expect(screen.queryByText(/No actuals yet/)).toBeNull();
+  });
+
+  test("generation pending: the view shows, and the table says it is loading", () => {
+    mockGeneration = pending;
+    mockGspDeltas = { ...NO_DELTAS, isLoading: true };
+    render(<DeltaChart />);
+    expect(screen.queryByTestId("spinner")).toBeNull();
+    expect(screen.getByText(/Loading regional deltas/)).toBeTruthy();
+  });
+
+  test("generation failed before the forecast arrives: still a spinner", () => {
+    mockGeneration = failed;
+    mockForecast = pending;
+    render(<DeltaChart />);
+    expect(screen.queryByTestId("spinner")).not.toBeNull();
+  });
+
+  test("regional deltas are listed even when national generation failed", () => {
+    mockGeneration = failed;
+    mockGspDeltas = {
+      ...NO_DELTAS,
+      gspDeltas: new Map([
+        [
+          "citr_1",
+          {
+            regionId: "67",
+            gspRegion: "City Road",
+            gspInstalledCapacity: 100,
+            currentYield: 20,
+            forecast: 10,
+            delta: 10,
+            deltaBucket: 1,
+            deltaBucketKey: "POS1",
+            dataKey: "POS1",
+            deltaNormalized: "0.1"
+          }
+        ]
+      ])
+    };
+    render(<DeltaChart />);
+    expect(screen.queryByText(/failed to load|No actuals yet/)).toBeNull();
+    // Both columns are drawn; the row itself depends on the bucket filter.
+    expect(screen.queryAllByText(/City Road|for the current filters/).length).toBeGreaterThan(0);
+  });
+
+  test("an out-of-range cursor waits for actuals, then goes to the latest delta", () => {
+    const outOfRange = "2026-09-20T10:00:00.000Z";
+    setGlobalState("selectedISOTime", outOfRange);
+    mockGeneration = pending;
+    const view = render(<DeltaChart />);
+    expect(getGlobalState("selectedISOTime")).toBe(outOfRange);
+
+    mockGeneration = LOADED;
+    view.rerender(<DeltaChart />);
+    expect(getGlobalState("selectedISOTime")).toBe(
+      periodForLabel("2026-09-29T10:30:00.000Z", "GB").start
+    );
   });
 });
 

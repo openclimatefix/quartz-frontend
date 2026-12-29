@@ -338,7 +338,13 @@ const DeltaChart: FC<DeltaChartProps> = ({ className }) => {
   // LIVE line sits a whole period early on a period-end country and matches no category at all.
   const liveSlot = formatISODateString(slotForInstant(timeNow, focusedCountry));
 
-  const { gspDeltas, scope: gspScope, window: gspWindow } = useGspDeltas(selectedTime);
+  const {
+    gspDeltas,
+    isLoading: gspDeltasLoading,
+    error: gspDeltasError,
+    scope: gspScope,
+    window: gspWindow
+  } = useGspDeltas(selectedTime);
 
   const countryConfig = getCountryConfig(focusedCountry);
   // The country's primary national series, per Track B's convention: first entry writes
@@ -410,10 +416,6 @@ const DeltaChart: FC<DeltaChartProps> = ({ className }) => {
     nHourHorizonMinutes
   });
 
-  const hasGspPvInitialForSelectedTime = generation0.data?.values.some(
-    (v) => v.timeUtc.slice(0, 16) === formatISODateString(selectedTimeSlot)
-  );
-
   // The commented-out `chartLimits` / `useHotKeyControlChart` pair that sat here is gone — this
   // view has arrow keys now, from `useCursorHotkeys` in `dashboard-shell.tsx`. Binding them per
   // chart is what left this one without them in the first place.
@@ -459,24 +461,22 @@ const DeltaChart: FC<DeltaChartProps> = ({ className }) => {
   //
   // Earliest and latest, not `chartData[0]` and `chartData[n - 1]`: the array is not sorted, so
   // position 0 is not the chart's start. See `plotted-domain.ts`.
+  // Held while actuals are loading: the forecast can land first, and `latestSlotWithDelta` is not
+  // known until they do.
+  const actualsLoading =
+    generationSources.isLoading || generationResults.some((result) => result.isLoading);
   useEffect(() => {
     const keys = plottedKeyRange(chartData);
-    if (!keys) return;
+    if (!keys || actualsLoading) return;
     if (selectedLabel < keys.earliest || selectedLabel > keys.latest) {
       setSelectedISOTime(
         latestSlotWithDelta ? cursorForLabel(latestSlotWithDelta) : getCursorNow()
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chartData, selectedLabel, setSelectedISOTime, latestSlotWithDelta]);
+  }, [chartData, selectedLabel, setSelectedISOTime, latestSlotWithDelta, actualsLoading]);
 
-  const hasError = [forecast, ...generationResults, nHour].some((result) => !!result.error);
-  // The single-observer generalisation from Track B: a country with one observer waits for
-  // one series, not forever for a second that does not exist.
-  const waitingForData =
-    !forecast.data || generationSeries.some((series) => series.series === undefined);
-
-  if (waitingForData)
+  if (!forecast.data && !forecast.error)
     return (
       <div className={`h-full flex ${className}`}>
         <Spinner></Spinner>
@@ -515,13 +515,6 @@ const DeltaChart: FC<DeltaChartProps> = ({ className }) => {
             generationSeries={generation0.data}
             deltaView={true}
           ></ForecastHeader>
-          {waitingForData && !hasError && (
-            <div
-              className={`h-full absolute flex pb-7 items-center justify-center inset-0 z-30 ${className}`}
-            >
-              <Spinner></Spinner>
-            </div>
-          )}
           <div className="relative flex-1 min-h-0 overflow-hidden rounded-md border-[0.5px] border-edge bg-plot-base shadow-well">
             <DataLoadingChartStatus<NationalEndpointStates> loadingState={loadingState} />
             {/* Absolute, so the chart takes the well's size and never gives it one: recharts'
@@ -588,24 +581,28 @@ const DeltaChart: FC<DeltaChartProps> = ({ className }) => {
               publishing edge empties the table in place rather than collapsing the panel. */}
           <DeltaBuckets
             bucketSelection={selectedBuckets}
-            gspDeltas={hasGspPvInitialForSelectedTime ? gspDeltas : undefined}
+            gspDeltas={gspDeltas}
             unit={displayUnit}
           />
           <div className="flex pt-0.5 mx-3">
             <GspDeltaColumnHeading unit={displayUnit} negative />
             <GspDeltaColumnHeading unit={displayUnit} />
           </div>
-          {hasGspPvInitialForSelectedTime && gspDeltas ? (
+          {gspDeltas?.size ? (
             // Fills what the panel leaves under the chips and headings (`DELTA_PANEL_FLEX`).
             <div className="flex flex-1 min-h-0 overflow-y-auto mx-3">
               <GspDeltaColumn gspDeltas={gspDeltas} unit={displayUnit} negative />
               <GspDeltaColumn gspDeltas={gspDeltas} unit={displayUnit} />
             </div>
           ) : (
-            // In the table's own space, a table's height, worded as the header's coverage note
-            // is: this is the ordinary state near the publishing edge, not a fault.
+            // In the table's own space, a table's height. "No actuals yet" is the ordinary state
+            // near the publishing edge, worded as the header's coverage note is.
             <div className="mx-3 flex flex-1 min-h-0 items-center justify-center rounded border border-edge text-xs text-content-secondary">
-              No actuals yet for this time. Try selecting a previous period.
+              {gspDeltasError
+                ? "Regional deltas failed to load. Retrying..."
+                : gspDeltasLoading
+                ? "Loading regional deltas..."
+                : "No actuals yet for this time. Try selecting a previous period."}
             </div>
           )}
         </div>

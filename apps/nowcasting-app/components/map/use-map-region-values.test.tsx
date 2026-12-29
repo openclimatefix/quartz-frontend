@@ -22,10 +22,10 @@ import {
   test
 } from "@jest/globals";
 import React from "react";
-import { renderHook, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { SWRConfig } from "swr";
+import { SWRConfig, useSWRConfig } from "swr";
 
 jest.mock("next/router", () => ({ __esModule: true, default: { push: jest.fn() } }));
 jest.mock("@sentry/nextjs", () => ({ __esModule: true, captureException: jest.fn() }));
@@ -62,6 +62,7 @@ import gbRegionsGsp from "../../lib/api/v1/__fixtures__/gb-regions-gsp.json";
 import { isLegacyRegion } from "../../config/geo-aliases";
 import { resetTokenCache } from "../../lib/api/auth/token";
 import type { AggregationLevel } from "../helpers/aggregationLevels";
+import { setGlobalState } from "../helpers/globalState";
 import { useMapRegionValues } from "./use-map-region-values";
 
 /** GB's finest non-derived level, as `deriveAggregationLevels` produces it. */
@@ -126,6 +127,32 @@ const renderMap = (initialTime: string) =>
   );
 
 describe("useMapRegionValues", () => {
+  test("a failed refresh over held data is not reported as an error", async () => {
+    const view = renderHook(
+      () => ({ hook: useMapRegionValues(GSP_LEVEL, FIRST), mutate: useSWRConfig().mutate }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      view.rerender();
+      expect(view.result.current.hook.featureStates.size).toBeGreaterThan(0);
+      expect(view.result.current.hook.isLoading).toBe(false);
+    });
+
+    let failures = 0;
+    server.use(
+      http.get(`${V1}/GB/solar/generation/period`, () => {
+        failures += 1;
+        return HttpResponse.html("<html>520</html>", { status: 520 });
+      })
+    );
+    await act(async () => {
+      await view.result.current.mutate(() => true).catch(() => undefined);
+    });
+    view.rerender();
+    expect(failures).toBeGreaterThan(0);
+    expect(view.result.current.hook.actualsError).toBeUndefined();
+  });
+
   test("fetches the window once and never again while the user scrubs", async () => {
     const view = renderMap(FIRST);
     await waitFor(() => {
@@ -270,6 +297,37 @@ describe("useMapRegionValues", () => {
     expect(view.result.current.featureStates.size).toBeGreaterThan(0);
     expect(view.result.current.hasValues).toBe(false);
     expect(view.result.current.coverage.published).toBe(0);
+  });
+
+  test("a generation failure is reported as actualsError, not as the map's error", async () => {
+    server.use(
+      http.get(`${V1}/GB/solar/generation/period`, () =>
+        HttpResponse.html("<html>520</html>", { status: 520 })
+      )
+    );
+
+    const view = renderMap(FIRST);
+    await waitFor(() => {
+      view.rerender({ targetTime: FIRST });
+      expect(view.result.current.hasValues).toBe(true);
+      expect(view.result.current.actualsError).toBeTruthy();
+    });
+    expect(view.result.current.error).toBeUndefined();
+  });
+
+  test("pending generation is loading on the delta fill only", async () => {
+    server.use(http.get(`${V1}/GB/solar/generation/period`, () => delay("infinite")));
+
+    const view = renderMap(FIRST);
+    await waitFor(() => {
+      view.rerender({ targetTime: FIRST });
+      expect(view.result.current.hasValues).toBe(true);
+      expect(view.result.current.isLoading).toBe(false);
+    });
+
+    act(() => setGlobalState("comparison", "latest" as never));
+    expect(view.result.current.isLoading).toBe(true);
+    act(() => setGlobalState("comparison", null));
   });
 
   // The counterpart, and the reason `hasValues` cannot be derived from the values themselves:

@@ -276,6 +276,36 @@ describe("useGspAggregateData — a DNO group name rolls up to a real series", (
   });
 });
 
+describe("useGspAggregateData — which failures count as an error", () => {
+  const fail = (path: string) =>
+    http.get(`${V1}${path}`, ({ request }) => {
+      record(request);
+      return HttpResponse.html("<html>520</html>", { status: 520 });
+    });
+
+  test("a generation failure does not", async () => {
+    server.use(fail("/GB/solar/generation/period"));
+    const { result, rerender } = renderHook(() => useGspAggregateData(["citr_1"], "group"), {
+      wrapper
+    });
+    await waitFor(() => {
+      rerender();
+      expect(seen("/GB/solar/generation/period").length).toBeGreaterThan(0);
+      expect(result.current.forecast).toBeDefined();
+    });
+    expect(result.current.hasError).toBe(false);
+  });
+
+  test("a region-list failure does, though the selection never resolved to names", async () => {
+    server.use(fail("/GB/solar/regions"));
+    const { result, rerender } = renderHook(() => useGspAggregateData(null, null), { wrapper });
+    await waitFor(() => {
+      rerender();
+      expect(result.current.hasError).toBe(true);
+    });
+  });
+});
+
 describe("useGspRegionNames — the map's numeric feature ids become v1 region names", () => {
   test("a GSP multi-select resolves to names, not ids", async () => {
     const { result, rerender } = renderHook(() => useGspRegionNames([String(CITR_1_GSP_ID)]), {

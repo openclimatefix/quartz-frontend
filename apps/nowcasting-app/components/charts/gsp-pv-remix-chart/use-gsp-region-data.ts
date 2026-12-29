@@ -52,6 +52,7 @@ export type GspRegionData = {
   /** The first observer's series — what the header's "latest actual" reads, same as national. */
   primaryGeneration: TimeSeries | undefined;
   isLoading: boolean;
+  /** The forecast, or the region list it needs, failed. Generation errors do not count. */
   hasError: boolean;
 };
 
@@ -131,9 +132,7 @@ export const useGspRegionData = (
       observers
         .slice(0, GENERATION_CHART_KEYS.length)
         .some((_, index) => !generationResults[index].data));
-  const hasError = [forecastResult, nHourResult, ...generationResults].some(
-    (result) => !!result.error
-  );
+  const hasError = !!(regionsResult.error || forecastResult.error);
 
   return {
     scope,
@@ -164,6 +163,7 @@ export type GspAggregateData = {
    */
   memberLabels: string[];
   isLoading: boolean;
+  /** As `GspRegionData.hasError`. */
   hasError: boolean;
 };
 
@@ -218,7 +218,7 @@ export const useGspRegionNames = (gspIds: string[] | null): string[] | null => {
  * from a multi-select (via `useGspRegionNames`) or from `groupRegionNames(groupings, name)`.
  * Phase 5 re-keyed the shipped grouping assets by name, so no numeric id reaches this hook
  * any more and the `RegionBridge` hop it used to make is gone. `null`/empty disables every
- * hook's *scope* (never the call itself — see `useGspRegionData`'s note on rules of hooks).
+ * hook's *scope* but the region list's (never the call itself — see `useGspRegionData`'s note on rules of hooks).
  * `groupName` becomes the rolled-up series' `regionName`; it is not displayed (the caller
  * titles the chart itself).
  *
@@ -249,7 +249,11 @@ export const useGspAggregateData = (
   // and 18–24h off NL's. Inherited from v0 with no rationale; see docs/phase4-track-g-notes.md.
   const window = {};
 
-  const regionsResult = useRegions(regionsScope);
+  // Not gated on `enabled`: when this list fails the selection never resolves to names, and the
+  // error has to be reported from here. Same request as `useGspRegionNames` and the map.
+  const regionsResult = useRegions(
+    country && regionType ? { country, source: SOURCE, regionType } : null
+  );
 
   const forecastPeriod = useForecastPeriod(regionsScope, window);
 
@@ -305,9 +309,7 @@ export const useGspAggregateData = (
       observers
         .slice(0, GENERATION_CHART_KEYS.length)
         .some((_, index) => !generationResults[index].data));
-  const hasError = [regionsResult, forecastPeriod, ...generationResults].some(
-    (result) => !!result.error
-  );
+  const hasError = !!(regionsResult.error || forecastPeriod.error);
 
   return {
     scope: regionsScope,
