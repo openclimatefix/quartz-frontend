@@ -51,7 +51,8 @@ jest.mock("../../../hooks/data/use-country-format", () => ({
 }));
 jest.mock("../../../hooks/data/use-map-geometry", () => ({
   __esModule: true,
-  useLevelGroupings: () => ({ data: scenario.derived?.groupings })
+  useLevelGroupings: () => ({ data: scenario.derived?.groupings }),
+  useGeoAsset: () => ({ data: undefined })
 }));
 jest.mock("../../../hooks/data/use-regions", () => ({
   __esModule: true,
@@ -70,7 +71,10 @@ jest.mock("../../../hooks/data", () => ({
 }));
 jest.mock("../../helpers/globalState", () => ({
   __esModule: true,
-  default: (key: string) => [key === "nHourForecast" ? 4 : false, jest.fn()],
+  default: (key: string) => [
+    key === "nHourForecast" ? 4 : key === "visibleLines" ? [] : false,
+    jest.fn()
+  ],
   useCountryState: () => [scenario.level, jest.fn()]
 }));
 const aggregateArgs: [string[] | null, string | null][] = [];

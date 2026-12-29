@@ -1,0 +1,65 @@
+[
+  {
+    "bmUnitId": "T_BLPFS-1",
+    "name": "Bulphan Fen Warley Green Solar",
+    "capacityMw": 50.216,
+    "latitude": 51.53922,
+    "longitude": 0.3399
+  },
+  {
+    "bmUnitId": "T_BRCHS-1",
+    "name": "Breach Farm - Solar farm",
+    "capacityMw": 50.0,
+    "latitude": 52.29189,
+    "longitude": 0.34921
+  },
+  {
+    "bmUnitId": "T_BURWS-1",
+    "name": "Beechgreen Energy Farm",
+    "capacityMw": 49.952,
+    "latitude": 52.284,
+    "longitude": 0.30403
+  },
+  {
+    "bmUnitId": "T_CLVHS-1",
+    "name": "Cleve Hill Solar 1",
+    "capacityMw": 112.0,
+    "latitude": 51.33877,
+    "longitude": 0.91389
+  },
+  {
+    "bmUnitId": "T_CLVHS-2",
+    "name": "Cleve Hill Solar 2",
+    "capacityMw": 205.0,
+    "latitude": 51.33877,
+    "longitude": 0.91389
+  },
+  {
+    "bmUnitId": "T_LARKS-1",
+    "name": "Larks Green Solar",
+    "capacityMw": 49.9,
+    "latitude": 51.57794,
+    "longitude": -2.47741
+  },
+  {
+    "bmUnitId": "T_SUTBS-1",
+    "name": "Sutton Bridge Solar Farm",
+    "capacityMw": 49.419,
+    "latitude": 52.75718,
+    "longitude": 0.19314
+  },
+  {
+    "bmUnitId": "T_TEBWS-1",
+    "name": "Tebworth PV Power Park",
+    "capacityMw": 45.928,
+    "latitude": 51.92146,
+    "longitude": -0.57746
+  },
+  {
+    "bmUnitId": "T_TYLNS-1",
+    "name": "Tye Lane Solar",
+    "capacityMw": 49.9,
+    "latitude": 52.08376,
+    "longitude": 1.07712
+  }
+]

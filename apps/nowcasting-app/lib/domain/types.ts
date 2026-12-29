@@ -59,6 +59,8 @@ export type TimeSeries = {
 export type TimeSeriesPoint = {
   timeUtc: UtcInstant;
   powerMw: PowerMw;
+  /** A group's sum with each GSP scaled up for its BM solar first. Set by `rollUpRegionSeries`. */
+  withBmMw?: number;
   plevelsMw?: PlevelsMw;
 };
 

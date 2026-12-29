@@ -49,7 +49,7 @@ type GeoAssetResult<T> = { data: T | undefined; isLoading: boolean; error: unkno
 const GEO_ASSET_ATTEMPTS = 3;
 const GEO_ASSET_RETRY_BASE_MS = 1000;
 
-const useGeoAsset = <T>(url: string | undefined): GeoAssetResult<T> => {
+export const useGeoAsset = <T>(url: string | undefined): GeoAssetResult<T> => {
   const [entry, setEntry] = useState<{ url: string; data: T } | undefined>(undefined);
   // Keyed by URL like `entry`, so a failure for the previous URL is never reported under this one.
   const [failure, setFailure] = useState<{ url: string; error: unknown } | undefined>(undefined);

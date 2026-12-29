@@ -38,6 +38,7 @@ import { GENERATION_CHART_KEYS } from "../pv-remix-chart";
 import ChartScrubber from "../../shell/chart-scrubber";
 import { plottedKeyRange, usePlottedDomain } from "../plotted-domain";
 import ChartLegend from "../chart-legend";
+import { useBmMw } from "../../../hooks/data/use-bm-mw";
 
 /**
  * One column's heading: which side of the forecast it holds, in the region column's slot (the
@@ -418,11 +419,13 @@ const DeltaChart: FC<DeltaChartProps> = ({ className }) => {
   // view has arrow keys now, from `useCursorHotkeys` in `dashboard-shell.tsx`. Binding them per
   // chart is what left this one without them in the first place.
 
+  const bmMw = useBmMw();
   const chartData = useFormatChartData({
     forecastSeries: forecast.data,
     modelSeries,
     nHourSeries: nHour.data,
     generationSeries,
+    bmMw,
     timeTrigger: selectedLabel,
     delta: true
   });

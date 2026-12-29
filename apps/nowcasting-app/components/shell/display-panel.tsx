@@ -302,6 +302,30 @@ const SeriesToggles: FC = () => {
             dataKey={GENERATION_CHART_KEYS[index]}
           />
         ))}
+      {focusedCountry === "GB" && (
+        <>
+          <LegendItem
+            fixedSize
+            iconClasses="text-solar opacity-60"
+            symbolStyle="dashed"
+            label="OCF incl. BM"
+            dataKey="FORECAST_BM"
+          />
+          <LegendItem
+            fixedSize
+            iconClasses="text-solar-light opacity-60"
+            symbolStyle="dashed"
+            label="PV Live est. incl. BM"
+            dataKey="GENERATION_BM"
+          />
+          <LegendItem
+            fixedSize
+            iconClasses="text-solar-light opacity-60"
+            label="PV Live updated incl. BM"
+            dataKey="GENERATION_UPDATED_BM"
+          />
+        </>
+      )}
       {getCountryConfig(focusedCountry)?.seasonalNorms && (
         <>
           <LegendItem

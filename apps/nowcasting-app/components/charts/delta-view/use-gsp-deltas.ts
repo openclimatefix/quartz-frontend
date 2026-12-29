@@ -17,6 +17,7 @@ import { slotForInstant } from "../../../lib/time/cursor";
 import { DELTA_BUCKET } from "../../../constant";
 import { deltaTopFor } from "../../../lib/domain/delta-ramp";
 import { formatRegionLabel } from "../../../lib/domain/region-label";
+import { useBmMapMw } from "../../../hooks/data/use-bm-mw";
 import { useMapObserver } from "../../map/map-observer";
 import { ActiveUnit } from "../../map/types";
 import { GspDeltaValue } from "../../types";
@@ -117,6 +118,7 @@ export const useGspDeltas = (cursorTime: string): GspDeltasResult => {
   const [activeUnit] = useGlobalState("activeUnit");
   const asPercentage = activeUnit === ActiveUnit.percentage;
 
+  const bmMw = useBmMapMw(country);
   const gspDeltas = useMemo(() => {
     const bridge = buildRegionBridge(regions.data);
     const values = buildRegionValues({
@@ -127,7 +129,8 @@ export const useGspDeltas = (cursorTime: string): GspDeltasResult => {
       timeNow,
       // The region tier's scale, even at a grouped level: these rows are always the finer
       // regions (`valueRegionTypeFor` above), never the rollups the map may be drawing.
-      deltaTop: deltaTopFor(country, false)
+      deltaTop: deltaTopFor(country, false),
+      bmMw
     });
 
     const result = new Map<string, GspDeltaValue>();
@@ -178,6 +181,7 @@ export const useGspDeltas = (cursorTime: string): GspDeltasResult => {
     });
     return result;
   }, [
+    bmMw,
     regions.data,
     forecast.data,
     generation.data,

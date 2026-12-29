@@ -164,6 +164,8 @@ export type FlatGlobalStateType = {
   showCloudLayer: boolean;
   activeChannel: SatelliteChannel;
   showPvLayer: boolean;
+  /** Scale the GB headlines and map up to include BM solar units (`use-bm-mw.ts`). */
+  includeBm: boolean;
   /**
    * The satellite fetch/decode pipeline's own status, lifted out of `map.tsx`'s local state by
    * the Phase 6 followup (Track I) so `map-layer-controls.tsx` — mounted in the consolidated
@@ -314,6 +316,7 @@ export const { useGlobalState, getGlobalState, setGlobalState } =
     // global state, which Jest can't transform.
     activeChannel: "COMPOSITE_VISIBLE",
     showPvLayer: true,
+    includeBm: false,
     isSatelliteLoading: false,
     satelliteError: null,
     satellitePartialComposite: null,

@@ -1,6 +1,7 @@
 import React from "react";
 import { NO_VALUE } from "../../../lib/domain/power-unit";
 import { useFocusedCountry } from "../../../hooks/data/use-countries";
+import { useBmHeadlineMw } from "../../../hooks/data/use-bm-mw";
 import { cadenceMinutesFor, nextSlot, periodForLabel } from "../../../lib/time/cursor";
 import useTimeNow from "../../hooks/use-time-now";
 import {
@@ -40,10 +41,6 @@ const latestReading = (series?: TimeSeries) => {
 
 /** What the header prints for a figure with no published value behind it. */
 
-/** An MW reading in GW, or the placeholder when nothing was published. A real 0 stays 0.0. */
-const gwOrPlaceholder = (mw: number | null | undefined): string =>
-  typeof mw === "number" ? MWtoGW(mw) : NO_VALUE;
-
 const ForecastHeader: React.FC<ForecastHeaderProps> = ({
   generationSeries,
   forecastSeries,
@@ -55,6 +52,13 @@ const ForecastHeader: React.FC<ForecastHeaderProps> = ({
   // for GB, 15 for NL — rather than on the shared cursor's.
   const focusedCountry = useFocusedCountry();
   const cadenceMinutes = cadenceMinutesFor(focusedCountry);
+
+  const bmMw = useBmHeadlineMw();
+  const capacityMw = forecastSeries?.capacityMw ?? generationSeries?.capacityMw;
+  const bmFactor = capacityMw ? 1 + bmMw / capacityMw : 1;
+  /** An MW reading in GW, or the placeholder when nothing was published. A real 0 stays 0.0. */
+  const gwOrPlaceholder = (mw: number | null | undefined): string =>
+    typeof mw === "number" ? MWtoGW(mw * bmFactor) : NO_VALUE;
 
   const latestGeneration = latestReading(generationSeries);
 

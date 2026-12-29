@@ -291,6 +291,8 @@ export type RegionValueInputs = {
    * `deltaBucket` steps on the country's own edges. Omitted, the enum's global ±100.
    */
   deltaTop?: number;
+  /** BM solar capacity to include, by region name (`useBmMapMw`). */
+  bmMw?: Record<string, number>;
 };
 
 /**
@@ -306,7 +308,8 @@ export const buildRegionValues = ({
   generation,
   targetTime,
   timeNow,
-  deltaTop
+  deltaTop,
+  bmMw
 }: RegionValueInputs): Map<string, MapRegionValue> => {
   const forecastSnapshot = regionSeriesSnapshotAt(forecast, targetTime);
   const generationSnapshot = regionSeriesSnapshotAt(generation, targetTime);
@@ -319,10 +322,12 @@ export const buildRegionValues = ({
     const name = region.name;
     const forecastState = regionSnapshotState(forecastSnapshot, name);
     const generationState = regionSnapshotState(generationSnapshot, name);
-    const forecastMw = forecastState === "value" ? forecastSnapshot!.regions[name].powerMw! : null;
+    const bmFactor = region.capacityMw ? 1 + (bmMw?.[name] ?? 0) / region.capacityMw : 1;
+    const forecastMw =
+      forecastState === "value" ? forecastSnapshot!.regions[name].powerMw! * bmFactor : null;
     const generationMw =
-      generationState === "value" ? generationSnapshot!.regions[name].powerMw! : null;
-    const capacityMw = region.capacityMw ?? 0;
+      generationState === "value" ? generationSnapshot!.regions[name].powerMw! * bmFactor : null;
+    const capacityMw = (region.capacityMw ?? 0) * bmFactor;
 
     // A genuine 0 is a delta input like any other. The v0 path treated `!currentYield.yield`
     // as "no reading" and forced the delta to 0, which silently erased every real overnight
@@ -495,7 +500,9 @@ export const groupRegionNames = (
 export const rollUpRegionSeries = (
   series: RegionSeries | undefined,
   regionNames: string[],
-  groupName: string
+  groupName: string,
+  /** BM solar capacity to include, by region name (`useBmGroupMw`). */
+  bmMw: Record<string, number> = {}
 ): TimeSeries | undefined => {
   if (!series) return undefined;
 
@@ -509,14 +516,17 @@ export const rollUpRegionSeries = (
 
   const values: TimeSeriesPoint[] = series.times.map((timeUtc, index) => {
     let power = 0;
+    let withBmMw = 0;
     let published = 0;
     for (const member of members) {
       const powerMw = member.powerMw[index];
       if (powerMw === undefined || powerMw === null) continue;
       published += 1;
       power += powerMw;
+      withBmMw +=
+        powerMw * (member.capacityMw ? 1 + (bmMw[member.regionName] ?? 0) / member.capacityMw : 1);
     }
-    return { timeUtc, powerMw: published > 0 ? power : null };
+    return published > 0 ? { timeUtc, powerMw: power, withBmMw } : { timeUtc, powerMw: null };
   });
 
   return {

@@ -4,6 +4,7 @@ import ForecastLabel from "../../national_forecast_labels";
 import useGlobalState from "../../helpers/globalState";
 import { useGenerationSources } from "../../../hooks/data/use-regions";
 import { useFocusedCountry } from "../../../hooks/data";
+import { useBmHeadlineMw } from "../../../hooks/data/use-bm-mw";
 import { getCountryConfig } from "../../../config/countries";
 import { comparisonTitle } from "../../helpers/comparison";
 const yellow = theme.extend.colors.solar.DEFAULT;
@@ -136,6 +137,14 @@ const ComparisonEcho: React.FC = () => {
   );
 };
 
+/** Says the figures beside it include BM solar; nothing when there is none to include. */
+export const BmEcho: React.FC<{ bmMw: number }> = ({ bmMw }) =>
+  bmMw ? (
+    <span className="shrink-0 whitespace-nowrap text-content text-xs md:text-sm dash:text-lg">
+      incl. BM
+    </span>
+  ) : null;
+
 /**
  * The chart headers' shared row, national and regional alike: the title on the left, then every
  * figure (and the delta, when there is one) packed right on one centre line at one fixed gap.
@@ -158,6 +167,7 @@ const ForecastHeaderUI: React.FC<ForecastHeaderProps> = ({
   forecastNextTimeRange
 }) => {
   const focusedCountry = useFocusedCountry();
+  const bmMw = useBmHeadlineMw();
   // Falls back to the code rather than to "National": if the registry has no entry the code is
   // at least true, where a generic word would quietly identify nothing.
   const countryName = getCountryConfig(focusedCountry)?.displayName ?? focusedCountry;
@@ -180,6 +190,7 @@ const ForecastHeaderUI: React.FC<ForecastHeaderProps> = ({
           {countryName}
         </span>
         <ComparisonEcho />
+        <BmEcho bmMw={bmMw} />
       </div>
       <div className={HEADER_FIGURES}>
         <div>

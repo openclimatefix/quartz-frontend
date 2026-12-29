@@ -39,6 +39,7 @@ const ProfileDropDown = () => {
   const [showNHourView, setShowNHourView] = useGlobalState("showNHourView");
   const [nHourForecast] = useGlobalState("nHourForecast");
   const [dashboardMode, setDashboardMode] = useGlobalState("dashboardMode");
+  const [includeBm, setIncludeBm] = useGlobalState("includeBm");
   const [pLevels] = useGlobalState("pLevels");
   const { timezone } = useCountryFormatting();
   const canDownloadCsv = !isSitesChart;
@@ -204,6 +205,31 @@ const ProfileDropDown = () => {
                 </div>
               )}
             </Menu.Item>
+            {focusedCountry === "GB" && (
+              <Menu.Item>
+                {({ active }) => (
+                  <div
+                    className={classNames(
+                      active ? "bg-surface-panel" : "",
+                      "flex items-end justify-end px-4 py-2 text-sm text-content-secondary relative"
+                    )}
+                  >
+                    {includeBm && (
+                      <span className="flex items-center">
+                        <Checkmark />
+                      </span>
+                    )}
+                    <button
+                      id={"UserMenu-IncludeBmBtn"}
+                      onClick={() => setIncludeBm(!includeBm)}
+                      className="ml-1 text-sm font-medium text-content"
+                    >
+                      Include BM units
+                    </button>
+                  </div>
+                )}
+              </Menu.Item>
+            )}
             {/* Constraint boundaries and the p-level settings modal both left this menu in
                 Phase 6: they are "how it is drawn", so they live in the display rail now
                 (contract §6). The modal held nothing else and is gone with them. */}
