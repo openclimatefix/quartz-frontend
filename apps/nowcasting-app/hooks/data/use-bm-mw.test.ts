@@ -2,7 +2,7 @@ import { describe, expect, jest, test } from "@jest/globals";
 import { renderHook } from "@testing-library/react";
 import { setGlobalState } from "../../components/helpers/globalState";
 import gbRegionsGsp from "../../lib/api/v1/__fixtures__/gb-regions-gsp.json";
-import { useBmMw } from "./use-bm-mw";
+import { useBmHeadlineMw, useBmMapMw, useBmMw } from "./use-bm-mw";
 
 // The shipped boundaries, so a farm with wrong coordinates fails here.
 jest.mock("./use-map-geometry", () => ({
@@ -29,5 +29,19 @@ describe("useBmMw", () => {
     expect(bmMw("GB", ["FORECAST_BM"], [])).toBe(0);
     expect(bmMw("GB", ["FORECAST"])).toBe(0);
     expect(bmMw("NL", ["FORECAST_BM"])).toBe(0);
+  });
+
+  test("the setting drives the headline and map on its own, not the lines", () => {
+    setGlobalState("focusedCountry", "GB");
+    setGlobalState("visibleLines", ["FORECAST_BM"]);
+    const headline = () => renderHook(() => useBmHeadlineMw(["kems_1"])).result.current;
+    const map = (country: string) => renderHook(() => useBmMapMw(country)).result.current;
+    setGlobalState("includeBm", false);
+    expect(headline()).toBe(0);
+    setGlobalState("includeBm", true);
+    expect(headline()).toBe(317);
+    expect(map("GB").kems_1).toBe(317);
+    setGlobalState("visibleLines", []);
+    expect(renderHook(() => useBmMw()).result.current).toBe(0);
   });
 });

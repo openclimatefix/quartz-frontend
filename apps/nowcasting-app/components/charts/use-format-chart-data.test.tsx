@@ -139,6 +139,14 @@ describe("incl. BM", () => {
     });
     expect(at(run(props), "2025-07-01T10:00")).not.toHaveProperty("FORECAST_BM");
   });
+
+  test("a group's own BM total wins over the ratio", () => {
+    const forecastSeries = ts([[BEFORE_BST, 70]]);
+    forecastSeries.values[0].withBmMw = 200;
+    const props = baseProps({ forecastSeries });
+    const datum = at(run({ ...props, bmMw: NATIONAL_CAPACITY }), "2025-07-01T10:00");
+    expect(datum).toMatchObject({ FORECAST_BM: 200 });
+  });
 });
 
 describe("past/future forecast split", () => {

@@ -8,6 +8,7 @@ import {
 } from "../../hooks/data";
 import { useMapObserver } from "./map-observer";
 import { useMapGeometry } from "../../hooks/data/use-map-geometry";
+import { useBmMapMw } from "../../hooks/data/use-bm-mw";
 import { getCountryConfig } from "../../config/countries";
 import { isLegacyRegion } from "../../config/geo-aliases";
 import {
@@ -183,6 +184,7 @@ export const useMapRegionValues = (
   // rolling values up with one level's groupings onto another level's polygons is exactly
   // the out-of-order failure `useMapGeometry` guards against.
   const geo = useMapGeometry(level, regions.data, country);
+  const bmMw = useBmMapMw(country);
 
   const featureStates = useMemo(
     () =>
@@ -193,7 +195,8 @@ export const useMapRegionValues = (
           forecast: forecast.data,
           generation: generation.data,
           targetTime: targetSlot,
-          timeNow
+          timeNow,
+          bmMw
         },
         { groupings: geo.groupings, country }
       ),
@@ -204,6 +207,7 @@ export const useMapRegionValues = (
       generation.data,
       targetSlot,
       timeNow,
+      bmMw,
       geo.groupings,
       country
     ]
@@ -219,8 +223,8 @@ export const useMapRegionValues = (
     () =>
       (regions.data ?? [])
         .filter((region) => !isLegacyRegion(country, region.name))
-        .reduce((total, region) => total + (region.capacityMw ?? 0), 0),
-    [regions.data, country]
+        .reduce((total, region) => total + (region.capacityMw ?? 0) + (bmMw[region.name] ?? 0), 0),
+    [regions.data, country, bmMw]
   );
 
   return {

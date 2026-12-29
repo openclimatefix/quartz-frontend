@@ -35,8 +35,8 @@ import Spinner from "../../icons/spinner";
 import React, { FC, useMemo } from "react";
 import { getTicks } from "../../helpers/chartUtils";
 import { Y_MAX_TICKS } from "../../../constant";
-import type { TimeSeries } from "../../../lib/domain/types";
-import { useBmMw } from "../../../hooks/data/use-bm-mw";
+import type { TimeSeries, TimeSeriesPoint } from "../../../lib/domain/types";
+import { useBmHeadlineMw, useBmMw } from "../../../hooks/data/use-bm-mw";
 
 /**
  * Plural of a region-type label, for "3 GSPs selected" / "3 Provinces selected".
@@ -295,10 +295,18 @@ const GspPvRemixChart: FC<{
   const followingPvForecastDateString = formatISODateString(
     followingPvForecastDatetime.toISOString()
   );
+  const bmRegionNames = isSingleGsp
+    ? [gspRegionData.region?.name ?? ""]
+    : selection.regionNames ?? [];
+  const bmHeadlineMw = useBmHeadlineMw(bmRegionNames);
+  const bmFactor = gspInstalledCapacity ? 1 + bmHeadlineMw / gspInstalledCapacity : 1;
+  const withBm = (point?: TimeSeriesPoint): number | null => {
+    if (typeof point?.powerMw !== "number") return null;
+    return (bmHeadlineMw && point.withBmMw) || point.powerMw * bmFactor;
+  };
   // `null` when the slot is absent or unpublished, so the header can tell it from a real 0.
   const forecastAt = (formattedDate: string): number | null =>
-    activeForecast?.values.find((v) => formatISODateString(v.timeUtc) === formattedDate)?.powerMw ??
-    null;
+    withBm(activeForecast?.values.find((v) => formatISODateString(v.timeUtc) === formattedDate));
 
   const pvTimeOnly = formatISODateStringAsZonedTime(latestPvActualDatetime, timezone, locale);
   /**
@@ -329,7 +337,7 @@ const GspPvRemixChart: FC<{
       ? valueMw.toFixed(1)
       : toDisplayPower(valueMw, displayUnit).toFixed(displayDecimalsFor(displayUnit));
 
-  const pvValueMw = latestGeneration?.powerMw ?? null;
+  const pvValueMw = withBm(latestGeneration);
   const forecastPvMw = forecastAt(pvForecastDatetime);
   const forecastNextTimeOnly = formatISODateStringAsZonedTime(
     followingPvForecastDatetime.toISOString(),
@@ -350,9 +358,7 @@ const GspPvRemixChart: FC<{
           displayDecimalsFor(displayUnit)
         );
 
-  const bmMw = useBmMw(
-    isSingleGsp ? [gspRegionData.region?.name ?? ""] : selection.regionNames ?? []
-  );
+  const bmMw = useBmMw(bmRegionNames);
   const chartData = useFormatChartData({
     forecastSeries: activeForecast,
     nHourSeries: isSingleGsp && show4hView ? gspRegionData.nHour : undefined,
@@ -379,8 +385,9 @@ const GspPvRemixChart: FC<{
         <ForecastHeaderGSP
           onClose={close}
           title={title}
+          bmMw={bmHeadlineMw}
           mwpercent={Math.round(
-            ((forecastAtSelectedTimeMw ?? 0) / (gspInstalledCapacity || 1)) * 100
+            ((forecastAtSelectedTimeMw ?? 0) / (gspInstalledCapacity + bmHeadlineMw || 1)) * 100
           )}
           pvTimeOnly={pvTimeOnly}
           pvTimeRange={pvTimeRange}
@@ -402,7 +409,7 @@ const GspPvRemixChart: FC<{
 
           <span className="text-lg font-medium leading-none text-content md:text-xl lg:text-2xl xl:text-3xl dash:xl:text-4xl">
             {" "}
-            / {formatHeadline(gspInstalledCapacity)}
+            / {formatHeadline(gspInstalledCapacity + bmHeadlineMw)}
           </span>
           <span className="text-xs dash:text-2xl text-content"> {displayUnit}</span>
         </ForecastHeaderGSP>

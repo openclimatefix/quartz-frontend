@@ -71,7 +71,10 @@ jest.mock("../../../hooks/data", () => ({
 }));
 jest.mock("../../helpers/globalState", () => ({
   __esModule: true,
-  default: (key: string) => [key === "nHourForecast" ? 4 : false, jest.fn()],
+  default: (key: string) => [
+    key === "nHourForecast" ? 4 : key === "visibleLines" ? [] : false,
+    jest.fn()
+  ],
   useCountryState: () => [scenario.level, jest.fn()]
 }));
 const aggregateArgs: [string[] | null, string | null][] = [];

@@ -8,6 +8,7 @@ import {
   useRegionGeneration,
   useRegions
 } from "../../../hooks/data";
+import { useBmGroupMw } from "../../../hooks/data/use-bm-mw";
 import { useCurrentAggregationLevel } from "../../../hooks/data/use-aggregation-levels";
 import { getCountryConfig } from "../../../config/countries";
 import { valueRegionTypeFor } from "../../helpers/aggregationLevels";
@@ -268,15 +269,16 @@ export const useGspAggregateData = (
   });
   const generationResults = [generation0, generation1];
 
+  const bmMw = useBmGroupMw();
   const rollUp = (series: RegionSeries | undefined) =>
     enabled && regionNames && groupName
-      ? rollUpRegionSeries(series, regionNames, groupName)
+      ? rollUpRegionSeries(series, regionNames, groupName, bmMw)
       : undefined;
 
   const forecast = useMemo(
     () => rollUp(forecastPeriod.data),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enabled, regionNames, groupName, forecastPeriod.data]
+    [enabled, regionNames, groupName, bmMw, forecastPeriod.data]
   );
 
   const generationSeries: ChartSeriesInput[] = useMemo(
@@ -286,7 +288,7 @@ export const useGspAggregateData = (
         series: rollUp(generationResults[index].data)
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enabled, regionNames, groupName, observers, generation0.data, generation1.data]
+    [enabled, regionNames, groupName, bmMw, observers, generation0.data, generation1.data]
   );
 
   // Labels ("City Road"), never the raw region names. A name with no region behind it falls

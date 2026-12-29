@@ -1,6 +1,7 @@
 import { CloseButtonIcon, DownArrow, UpArrow } from "../../icons/icons";
 import { NO_VALUE } from "../../../lib/domain/power-unit";
 import {
+  BmEcho,
   ForecastHeadlineFigure,
   HEADER_FIGURES,
   HEADER_ROW,
@@ -12,6 +13,8 @@ import ForecastLabel from "../../national_forecast_labels";
 
 type ForecastHeaderGSPProps = {
   title: string;
+  /** BM solar capacity included in the figures, 0 for none. */
+  bmMw: number;
   mwpercent: number;
   onClose?: () => void;
   deltaView?: boolean;
@@ -35,6 +38,7 @@ type ForecastHeaderGSPProps = {
 
 const ForecastHeaderGSP: FC<ForecastHeaderGSPProps> = ({
   title,
+  bmMw,
   deltaView,
   deltaValue,
   forecastPV,
@@ -71,6 +75,7 @@ const ForecastHeaderGSP: FC<ForecastHeaderGSPProps> = ({
             </span>
           )}
         </span>
+        <BmEcho bmMw={bmMw} />
       </div>
       <div className={HEADER_FIGURES}>
         {forecastPV && (

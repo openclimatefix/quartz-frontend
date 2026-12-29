@@ -32,6 +32,7 @@ import {
   buildRegionBridge,
   buildRegionValues,
   regionSeriesSnapshotAt,
+  rollUpRegionSeries,
   rollUpRegionValues,
   timeIndexOf,
   utcMinuteKey
@@ -162,6 +163,48 @@ describe("buildRegionValues", () => {
 
   test("capacity is carried even where no value has published", () => {
     expect(values(TIMES[0], TIMES[2])!.get("cccc_1")!.capacity).toBe(100);
+  });
+
+  test("BM capacity scales power, actual, delta and capacity, and leaves the percentage", () => {
+    const inputs = {
+      regions,
+      forecast: series({ aaaa_1: [0, 40, 80], bbbb_1: [null, null, null] }),
+      generation: series({ aaaa_1: [0, 30, 90], bbbb_1: [10, 10, 10] }),
+      targetTime: TIMES[1],
+      timeNow: TIMES[2],
+      bmMw: { aaaa_1: 300, bbbb_1: 300 }
+    };
+    const result = buildRegionValues(inputs);
+    expect(result.get("aaaa_1")).toMatchObject({
+      power: 160,
+      actual: 120,
+      delta: -40,
+      capacity: 400,
+      normalized: 0.4
+    });
+    expect(result.get("bbbb_1")!.dataState).toBe("no-data");
+    expect(result.get("cccc_1")!.capacity).toBe(100);
+  });
+
+  test("a group's BM total on the chart is the map's, not the group's average scaled up", () => {
+    const names = ["aaaa_1", "bbbb_1"];
+    const forecast = series({ aaaa_1: [0, 70, 80], bbbb_1: [0, 40, null] });
+    const bmMw = { aaaa_1: 300 };
+    const map = rollUpRegionValues(
+      buildRegionValues({
+        regions,
+        forecast,
+        generation: undefined,
+        targetTime: TIMES[1],
+        timeNow: TIMES[2],
+        bmMw
+      }),
+      { Group: names }
+    );
+    const chart = rollUpRegionSeries(forecast, names, "Group", bmMw)!;
+    expect(map.get("Group")!.power).toBe(320);
+    expect(chart.values.map((v) => v.withBmMw)).toEqual([0, 320, 320]);
+    expect(chart.values[1].powerMw).toBe(110);
   });
 
   test("normalized is power over capacity, in MW throughout", () => {

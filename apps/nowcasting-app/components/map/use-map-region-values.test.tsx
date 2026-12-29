@@ -51,7 +51,8 @@ jest.mock("../../hooks/data/use-map-geometry", () => {
       groupings: undefined,
       isLoading: false,
       error: undefined
-    })
+    }),
+    useGeoAsset: () => ({ data: undefined })
   };
 });
 

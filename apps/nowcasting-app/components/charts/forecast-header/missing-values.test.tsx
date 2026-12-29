@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, jest, test } from "@jest/globals";
 import React from "react";
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 jest.mock("next/router", () => ({ __esModule: true, default: { push: jest.fn() } }));
 jest.mock("@sentry/nextjs", () => ({ __esModule: true, captureException: jest.fn() }));
@@ -39,6 +39,24 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => setFocusedCountry(DEFAULT_COUNTRY_CODE));
+});
+
+test("Include BM units scales the figures by capacity, and a missing one stays missing", () => {
+  setGlobalState("includeBm", true);
+  render(
+    <ForecastHeader
+      generationSeries={series([["10:00", 5000]])}
+      // 662.315 MW of BM on the same again: everything doubles.
+      forecastSeries={{ ...series([["10:00", 6000]]), capacityMw: 662.315 }}
+      deltaView
+    />
+  );
+  expect(figures().pair).toMatch(/^10\.0 \/ 12\.0/);
+  expect(figures().next).toMatch(/^–/);
+  expect(delta()).toBe("-2.0");
+  expect(screen.queryByText("incl. BM")).not.toBeNull();
+  act(() => setGlobalState("includeBm", false));
+  expect(screen.queryByText("incl. BM")).toBeNull();
 });
 
 describe("C6: missing is not zero", () => {

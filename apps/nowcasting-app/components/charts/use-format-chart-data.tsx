@@ -28,6 +28,7 @@ const NATIONAL_CAPACITY = 21504.629;
 type SeriesPoint = {
   timeUtc: string;
   powerMw: number;
+  withBmMw?: number;
   /** Keyed `plevel_10`, `plevel_90`, … as `getAvailablePLevels` expects. */
   plevels?: Record<string, number | undefined>;
 };
@@ -51,6 +52,7 @@ const fromTimeSeries = (series?: TimeSeries): SeriesPoint[] | undefined =>
     points.push({
       timeUtc: value.timeUtc,
       powerMw: value.powerMw,
+      withBmMw: value.withBmMw,
       plevels: value.plevelsMw
         ? Object.fromEntries(
             Object.entries(value.plevelsMw).map(([level, mw]) => [
@@ -244,7 +246,7 @@ const useFormatChartData = ({
             (db: SeriesPoint) => db.timeUtc,
             (db: SeriesPoint) => ({
               [key]: db.powerMw,
-              ...(bmMw && { [`${key}_BM`]: db.powerMw * bmFactor })
+              ...(bmMw && { [`${key}_BM`]: db.withBmMw ?? db.powerMw * bmFactor })
             })
           )
         );
@@ -255,7 +257,7 @@ const useFormatChartData = ({
           (db: SeriesPoint) => db.timeUtc,
           (db: SeriesPoint) => ({
             ...getForecastChartData(timeNow, db),
-            ...(bmMw && { FORECAST_BM: db.powerMw * bmFactor })
+            ...(bmMw && { FORECAST_BM: db.withBmMw ?? db.powerMw * bmFactor })
           })
         );
         if (fc.plevels && pLevels.length) {
