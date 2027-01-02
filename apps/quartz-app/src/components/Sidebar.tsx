@@ -46,12 +46,12 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const getNowInTimezone = () => {
     const now = DateTime.now().setZone("Asia/Kolkata");
-    return DateTime.fromISO(now.toString().slice(0, 16)).set({
-      hour: now.minute >= 45 ? now.hour + 1 : now.hour,
+    const base = DateTime.fromISO(now.toString().slice(0, 16)).set({
       minute: now.minute < 45 ? Math.floor(now.minute / 15) * 15 : 0,
       second: 0,
       millisecond: 0
     });
+    return now.minute >= 45 ? base.plus({ hours: 1 }) : base;
   };
 
   const getNext15MinSlot = () => {
